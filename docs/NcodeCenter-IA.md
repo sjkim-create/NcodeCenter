@@ -79,7 +79,7 @@ NcodeCenter
 | **TKT-02** | N Key 관리 | 2 | `/tickets/nkey` | `TicketsView` (`NKeyWorkspace`) | Staff/Admin | 「고객사 \| 발급 티켓 \| 발급 상세·정산」 3단 — 정산 집계 · 전역 필터 · N Key 발급 · 불러오기 (옛 TKT-03~06) |
 | **PRJ-02** | 편집 프로젝트 | 2 | `/projects/editing` | `EditingProjectsView` | Staff/Admin | 편집 고객사 목록, 발급규모(페이지)·편집원가(심볼) 단가 기준 집계·검색·고객사 추가 |
 | **PRJ-03** | 편집 프로젝트 상세 | 2 | `/projects/editing/[owner]` | `EditingDetailView` | Staff/Admin | 오너별 Book·편집 가능 범위·할당 SO·공유 정보 상세 |
-| **PUI-01** | PUI 코드 (페이퍼) | 2 | `/pui` | `PuiView` | Staff/Admin | 페이퍼 UI(PUI) 기능표 — 카테고리·기능별 Book/Page·파라미터 참조 |
+| **PUI-01** | PUI 코드 (페이퍼) | 2 | `/pui` | `PuiView` | Staff/Admin | 페이퍼 UI(PUI) 할당 코드 — 불러온 할당에 원본 시트(배정표)·프로젝트 표·컨트롤러 이미지를 올리고 고친다 `PC-377` |
 | **SVC-01** | 폼솔루션 서비스 관리 | 2 | `/services/formsolution` | `MenuPlaceholder` | Staff/Admin | ⬜ 예정 — 등급별 SO 풀 현황·end-user 자동 배정 내역 |
 | — | **멤버 관리** (그룹) | 1 | — | — | — | 고객사·감사 로그 영역 |
 | **CLI-01** | 고객사 관리 | 2 | `/companies` | `CompaniesView` | Admin | 고객사 CRUD, 서비스유형·등급·전용 owner·커먼 코드 보유 필터·가나다 정렬 |

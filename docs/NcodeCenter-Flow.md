@@ -3,7 +3,7 @@
 > **한 장으로 보는 동작 지도.** ①에서 전체를 보고, ②~⑥에서 각 단계를 펼친다.
 > 화면 목록·경로는 [IA](NcodeCenter-IA.md), 화면별 명세는 [PRD](prd/README.md), 규칙 근거는 [운영 정책](NcodeCenter-Operations-Policy.md).
 > 정본: 메뉴 = `web/lib/menu.ts` · 라우트 = `web/app/**`.
-> **반영 기준: 운영 정책 `PC-374` 까지 (2026-11-26)** — 기능 · 정책이 바뀌면 이 문서도 함께 점검한다 `PC-372`.
+> **반영 기준: 운영 정책 `PC-378` 까지 (2026-12-03)** — 기능 · 정책이 바뀌면 이 문서도 함께 점검한다 `PC-372`.
 >
 > **Figma 로 옮길 때** — [`NcodeCenter-Flow.html`](NcodeCenter-Flow.html) 을 브라우저로 열고 그림마다 **[SVG 복사]** → Figma 에서 `Ctrl+V`.
 > 벡터 그룹으로 들어오고 글자는 편집 가능한 텍스트 레이어다. **이 MD 를 고쳤으면 `python docs/screens/_gen/mkflow.py` 를 다시 돌린다.**
@@ -293,6 +293,7 @@ flowchart LR
     MEM2 -. 서비스 티켓 = 사용 고객사 .-> PRJ3
     SOB2 -. 확장 Owner 를 그룹에 .-> MEM2
     SOB2 --> PRJ1
+    SOB2 -. 할당 코드 불러옴 .-> PUI
     SOB2 -. 선행 .-> TKT1
     SOB2 -. 선행 .-> TKT2
     SOB2 --> LOG
