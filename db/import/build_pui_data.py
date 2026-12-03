@@ -27,6 +27,19 @@ def find_col(hdr, *keys):
     return None
 
 wb = load_workbook(SRC, data_only=True)
+
+# 병합 셀은 좌상단에만 값이 있다 → 병합 범위의 모든 셀에 같은 값을 채운다(담당 요청 2026-11-19).
+#   values_only 로 읽으면 병합 셀 대부분이 비어 데이터가 유실되므로, grid 를 만들어 병합을 메운다.
+def filled_rows(ws, cap_row=2000):
+    maxr = min(ws.max_row, cap_row); maxc = ws.max_column
+    grid = [[ws.cell(r, c).value for c in range(1, maxc + 1)] for r in range(1, maxr + 1)]
+    for mr in ws.merged_cells.ranges:
+        tl = ws.cell(mr.min_row, mr.min_col).value
+        for r in range(mr.min_row, min(mr.max_row, maxr) + 1):
+            for c in range(mr.min_col, min(mr.max_col, maxc) + 1):
+                grid[r - 1][c - 1] = tl
+    return grid
+
 allocs = []
 for name in wb.sheetnames:
     m = re.match(r"PDS(\d)_S(\d+)_O(\d+)(?:_(.*))?$", name)
@@ -34,18 +47,19 @@ for name in wb.sheetnames:
     if "사본" in name: continue
     pds, sec, owner, label = m.group(1), int(m.group(2)), int(m.group(3)), (m.group(4) or "").strip()
     ws = wb[name]
-    rows = list(ws.iter_rows(min_row=1, max_row=min(ws.max_row, 600), values_only=True))
+    rows = filled_rows(ws)
     pi = fi = None
     for i, r in enumerate(rows):
         cells = [s(x) for x in r[:12]]
         # 헤더 행만 인식: 셀이 정확히 PROJECT 이거나 '프로젝트'를 포함
         if pi is None and any(c.strip().upper() == "PROJECT" or "프로젝트" in c for c in cells): pi = i
         if fi is None and any("대구분" in c for c in cells): fi = i
-    # 원본 표 보존 (시트마다 형식이 달라 그대로 보여주기 위함)
-    raw = []
-    for r in rows[:300]:
-        cells = [s(x) for x in r[:14]]
-        if any(cells): raw.append(cells)
+    # 원본 표 보존 (시트마다 형식이 달라 그대로 보여주기 위함) — 병합 채움 + 전체 열 폭 유지
+    all_cells = [[s(x) for x in r] for r in rows]
+    width = max((max((j + 1 for j, c in enumerate(r) if c), default=0) for r in all_cells), default=0)
+    width = min(width, 30)                         # 과도한 빈 열 방지
+    last = max((i for i, r in enumerate(all_cells) if any(r[:width])), default=-1)
+    raw = [r[:width] for r in all_cells[:last + 1]]   # 뒤쪽 빈 행만 잘라 시트 모양 유지
 
     projects, funcs = [], []
     # 프로젝트 헤더 재탐색 (PROJECT / 프로젝트 / 프로젝트명 / 프로젝트 / 패키지)
