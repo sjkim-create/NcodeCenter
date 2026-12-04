@@ -50,7 +50,6 @@ export default function NcodeGuideView({ embedded }: { embedded?: boolean } = {}
         </ul>
       </Section>
 
-      {/* 5. 실제 견적 단가 */}
       {/* 5. N Key 의 Ticket Version · Ticket Type — 프로필 · 코드 재사용 `PC-257` `PC-258` `PC-259` (옛 「항목 구성 버전」 설명 `PC-065` 대체) */}
       <Section n="5" title="Ticket Version · Ticket Type — N Key 프로필 · 코드 재사용">
         <ul style={ul}>
@@ -76,17 +75,8 @@ export default function NcodeGuideView({ embedded }: { embedded?: boolean } = {}
         </p>
       </Section>
 
-      <Section n="6" title="실제 산출 단가 (견적서 기준)">
-        <table style={{ ...S.table }}>
-          <thead><tr>{["구분", "단위", "단가", "비고"].map((h) => <th key={h} style={th}>{h}</th>)}</tr></thead>
-          <tbody>
-            <tr><td style={{ ...td, fontWeight: 600 }}>Ncode 적용</td><td style={td}>페이지당</td><td style={{ ...td, fontFamily: "ui-monospace,monospace" }}>500원</td><td style={td}>인쇄데이터에 Ncode 적용</td></tr>
-            <tr><td style={{ ...td, fontWeight: 600 }}>Ncode 편집</td><td style={td}>심볼당</td><td style={{ ...td, fontFamily: "ui-monospace,monospace" }}>1,000 ~ 1,500원</td><td style={td}>난도(기능)에 따라 차등</td></tr>
-            <tr><td style={{ ...td, fontWeight: 600 }}>노트서버 업로드</td><td style={td}>건당</td><td style={{ ...td, fontFamily: "ui-monospace,monospace" }}>10,000원</td><td style={td}>필기펜 nproj 서버 등록</td></tr>
-          </tbody>
-        </table>
-        <p style={{ fontSize: 12, color: "#9ca3af", marginTop: 8 }}>예: 2026-07-16 양지사 플래너 4종 견적 = 적용(페이지) + 편집(심볼) + 업로드 합산 ₩35,232,000(VAT 별도).</p>
-      </Section>
+      {/* ⑥ 실제 산출 단가(견적서 기준) 삭제 `PC-384` — 단가 정본은 고객사 관리 편집 단가(항목별 · 고객사별 `PC-018`). 견적 예시는 편집 프로젝트 「개별 견적서 (참고)」에 있다 */}
+
 
       {/* 결론 */}
       <div style={{ ...S.card, padding: "14px 16px", background: "#eff6ff", border: "1px solid #bfdbfe", fontSize: 13, color: "#1e3a8a", lineHeight: 1.8 }}>

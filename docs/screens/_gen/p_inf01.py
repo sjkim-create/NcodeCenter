@@ -472,12 +472,7 @@ def must_know():
                   [('', ''), ('Single', mono), ('재사용 안 함', '')]]) + '</div>'
               + note % ('※ 항목명 표기는 <b>띄어쓰기 기준</b>입니다 <code>PC-064</code> (Issued Time · Ticket Version …). '
                         '티켓 파일 안의 키 이름(<code>issuedTime</code> 등)은 프로그램이 읽는 값이라 바뀌지 않습니다.'), '5')
-    s6 = sect('실제 산출 단가 (견적서 기준)',
-              mini_table(['구분', '단위', '단가', '비고'], [
-                  [('Ncode 적용', 'font-weight:600'), ('페이지당', ''), ('500원', mono), ('인쇄데이터에 Ncode 적용', '')],
-                  [('Ncode 편집', 'font-weight:600'), ('심볼당', ''), ('1,000 ~ 1,500원', mono), ('난도(기능)에 따라 차등', '')],
-                  [('노트서버 업로드', 'font-weight:600'), ('건당', ''), ('10,000원', mono), ('필기펜 nproj 서버 등록', '')]])
-              + note % '예: 2026-07-16 양지사 플래너 4종 견적 = 적용(페이지) + 편집(심볼) + 업로드 합산 ₩35,232,000(VAT 별도).', '6')
+    # ⑥ 실제 산출 단가(견적서 기준) 삭제 `PC-384`
     sumbox = ('<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:14px 16px;font-size:13px;color:#1e3a8a;line-height:1.8">'
               '<b>정리</b> — 리소스(mp3)는 소리·필기 모두 디바이스 저장, 필기펜 편집 파일(nproj+PDF+JPG+png)만 서버 등록. '
               '편집은 심볼↔리소스 매핑에서 발생하므로 <b>페이지와 심볼 갯수로 작업량·비용을 산출</b>합니다. '
@@ -485,7 +480,7 @@ def must_know():
     return ('<div style="max-width:1000px">'
             '<p style="margin:0 0 16px;color:#6b7280;font-size:13px">'
             '코드 발급·편집 운영에서 반드시 알아야 할 기준. (한윤정 책임 협의 정리)</p>'
-            + s1 + s2 + s3 + s4 + s5 + s6 + sumbox + '</div>')
+            + s1 + s2 + s3 + s4 + s5 + sumbox + '</div>')
 
 
 def content(tab=0, flt='all', body=None):
@@ -631,7 +626,7 @@ def build():
 
     boards.append((
         'S6', '알아야 할 사항', '기본',
-        'PRD §4.5 — 코드 발급·편집 운영에서 <b>반드시 알아야 할 기준</b>을 번호 붙은 섹션 <b>6개 + 정리</b>로 보여 준다 '
+        'PRD §4.5 — 코드 발급·편집 운영에서 <b>반드시 알아야 할 기준</b>을 번호 붙은 섹션 <b>5개 + 정리</b>로 보여 준다 '
         '(web/components/NcodeGuideView.tsx 내용 그대로). '
         '단가의 정본은 <code>P-16</code>이며 고객사별 단가는 <code>MEM-02</code>에서 지정한다.',
         frame('INF-01', '코드 관리 정보', content(4), height=900),
@@ -645,8 +640,6 @@ def build():
          ('⑤ Ticket Version · Ticket Type', '조회', '—',
           'N Key — Ticket Version = <b>프로필</b>(1 LEGACY · 2 HYBRID) · Ticket Type = <b>코드 재사용</b>(Unlimited · Single, N Key 에만) · '
           'HYBRID 는 Page Size 8의 배수 <code>PC-257</code>~<code>PC-260</code> · 각주 「항목명은 띄어쓰기 기준 <code>PC-064</code>」'),
-         ('⑥ 실제 산출 단가 (견적서 기준)', '조회', '—',
-          'Ncode 적용 페이지당 500원 · Ncode 편집 심볼당 1,000~1,500원 · 노트서버 업로드 건당 10,000원 · 양지사 견적 예시'),
          ('정리 박스', '조회', '—', '저장 위치 · 페이지와 심볼 갯수로 작업량·비용 산출 · 발급 규모는 현황 파악용'),
          ('단가 지정하러 가기', '이동', '<code>MEM-01</code> → <code>MEM-02</code>', ''),
          ('SOBP 실시간 발급', '—', '<b>미구현</b>', '⚠ §7 — 이 메뉴의 탭으로 넣을지 협의')]))
