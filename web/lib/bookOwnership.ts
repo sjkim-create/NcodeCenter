@@ -18,6 +18,8 @@ import { makeRange } from "./ticketCustomerStore";
 import { baseName } from "./keyCompany";
 import { allServiceTickets, addServiceTicketsBulk, hydrateServiceTickets, markTestTickets, type ServiceTicket } from "./serviceTicketStore";
 import type { Company } from "./customerData";
+import { EDIT_BOOKS } from "./codeUsage";
+import { overridesMap } from "./editOverrides";
 
 export type EditBook = { cust: string; k: string; s: number; o: number; b: number; t: string; cu?: string; d?: string };
 
@@ -37,6 +39,23 @@ export function allEditBooks(): EditBook[] {
     }
   }
   return out;
+}
+
+/** 편집에서 쓴 Book — 키 발급 「빈 구간」에서 뺀다 `PC-383`
+ *  ① 코드 원장의 편집 교재(편집 상태 · 교재명 있음) ② 편집 프로젝트 교재(브라우저 편집분 포함) ③ 편집으로 표시한 Book(ea=1)
+ *  PDS2 · PDS3 · PDS4 는 Book 자리를 함께 쓰므로 코드 종류를 가리지 않는다 · OID(index 전용)는 뺀다 */
+export function editedBooksIn(section: number, owner: number, lo: number, hi: number): number[] {
+  const oid = (k: string) => k === "O" || k === "A";
+  const set = new Set<number>();
+  const hit = (k: string, s: number, o: number, b: number) => { if (!oid(k) && s === section && o === owner && b >= lo && b <= hi) set.add(b); };
+  for (const r of EDIT_BOOKS) if (!r.nb && !r.fromProject && (r.status === "편집" || (r.title || "").trim() !== "")) hit(r.k, r.sec, r.owner, r.book);
+  for (const bk of allEditBooks()) hit(bk.k, bk.s, bk.o, bk.b);
+  for (const [key, v] of Object.entries(overridesMap())) {
+    if (v.ea !== 1) continue;
+    const [k, s, o, b] = key.split("/");
+    hit(k, Number(s), Number(o), Number(b));
+  }
+  return [...set].sort((a, b) => a - b);
 }
 
 /** 교재 코드 종류 → 서비스 티켓 Code Type (PDS4 는 PDS3 · OID 는 서비스 티켓 없음) */

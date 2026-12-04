@@ -208,7 +208,7 @@ def issue_form(sel=None, open_=False, new=False, ranges=RANGES):
                   '<div style="grid-column:span 2">' + fld('Info (티켓 메모)', 'sample' if r else '예) sample · 2026 교재용', ph=not r) + '</div>', 'g4'))
     summ = ''   # 버튼 앞 「발급 범위 … · 기간 …」 요약 줄 없음 `PC-316`
     lab = ('<div style="font-size:12px;color:#6b7280;margin-bottom:6px">SOBP 발급 범위%s</div>' % ('' if new else ' *'))   # 칸 제목만 `PC-317`
-    usage = kws.usage_box('3', '291', ['250~299'], [('App Key', 'Study123', '0~249', '0~511')]) if r else ''   # 구간 사용 현황 `PC-195`
+    usage = kws.usage_box('3', '291', ['250~260', '281~299'], [('App Key', 'Study123', '0~249', '0~511')], edits=['261~280']) if r else ''   # 구간 사용 현황 `PC-195`
     if not ranges:   # 범위 없음 — 셀렉트 대신 회색 안내 칸 (App Key = 코드 타입 표시) `PC-220`
         return lab + ('<div style="font-size:12px;color:#9ca3af;padding:9px 12px;border:1px solid #eef0f4;border-radius:10px;background:#fafbfc">'
                       '이 고객사에 새로 발급할 수 있는 범위(PDS2 · PDS3)가 없습니다. OID · PDS4 는 새로 발급할 수 없습니다.</div>') + fields

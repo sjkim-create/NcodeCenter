@@ -4,10 +4,12 @@
 // - App Key 관리 · N Key 관리 · 고객사 관리 ▸ 서비스 티켓의 발급(지정) 폼이 같은 조각을 쓴다.
 // - 발급분은 전체 고객사 기준(App Key · N Key · 서비스 티켓) — 상위 SOBP 를 나눠 쓰는 하위 고객사끼리도 보인다.
 // - 비어 있는 구간을 누르면 Start Book 을 그 자리로 옮긴다.
+import { useMemo } from "react";
 import { occupiedSobp, spansOverlap, type SobpSpan, type Occupied } from "@/lib/rangeGuard";
 import { ticketById } from "@/lib/ticketStore";
 import { caster, accountTickets } from "@/lib/accountStore";
 import { nkeyFileNameOf } from "@/lib/nkeyFile";
+import { editedBooksIn } from "@/lib/bookOwnership";
 import { SobpChips } from "./sobp";
 import { S } from "./ui";
 
@@ -41,16 +43,28 @@ export function SobpUsage({ range, cand, exclude, onPickBook }: {
   const occ = occupiedSobp().filter((o) => o.ref !== exclude && o.section === range.section && o.owner === range.owner
     && o.bookStart <= range.bookEnd && o.bookEnd >= range.bookStart)
     .sort((a, b) => a.bookStart - b.bookStart || a.pageStart - b.pageStart);
-  // 비어 있는 Book 구간 = 어떤 발급분도 닿지 않은 Book(페이지 무관)
+  // 비어 있는 Book 구간 = 어떤 발급분도 닿지 않고 **편집에서도 쓰지 않은** Book(페이지 무관) `PC-383`
+  //   편집에서 쓴 Book 을 빈 구간으로 잡으면 편집한 코드와 키 발급이 서로 다르게 겹칠 수 있다
+  const edited = useMemo(() => editedBooksIn(range.section, range.owner, range.bookStart, range.bookEnd),
+    [range.section, range.owner, range.bookStart, range.bookEnd]);
+  const blocks: [number, number][] = [
+    ...occ.map((o) => [Math.max(o.bookStart, range.bookStart), Math.min(o.bookEnd, range.bookEnd)] as [number, number]),
+    ...edited.map((b) => [b, b] as [number, number]),
+  ].sort((a, b) => a[0] - b[0]);
   const gaps: [number, number][] = [];
   let cur = range.bookStart;
-  for (const o of occ) {
-    const s0 = Math.max(o.bookStart, range.bookStart), e0 = Math.min(o.bookEnd, range.bookEnd);
+  for (const [s0, e0] of blocks) {
     if (s0 > cur) gaps.push([cur, s0 - 1]);
     cur = Math.max(cur, e0 + 1);
     if (cur > range.bookEnd) break;
   }
   if (cur <= range.bookEnd) gaps.push([cur, range.bookEnd]);
+  // 편집 사용 Book 을 이어진 구간으로 묶어 보인다
+  const editSpans: [number, number][] = [];
+  for (const b of edited) {
+    const last = editSpans[editSpans.length - 1];
+    if (last && b === last[1] + 1) last[1] = b; else editSpans.push([b, b]);
+  }
   const hits = cand ? occ.filter((o) => spansOverlap(o, cand)) : [];
   const pe = range.pageEnd ?? 511;
 
@@ -58,14 +72,19 @@ export function SobpUsage({ range, cand, exclude, onPickBook }: {
     <div style={{ marginTop: 10, border: "1px solid #eef0f4", borderRadius: 10, background: "#fafbfc", padding: "9px 12px", fontSize: 12 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
         <b style={{ color: "#374151" }}>구간 사용 현황</b>
-        <span style={{ color: "#9ca3af" }}>S{range.section} / O{range.owner} · 발급 {occ.length}건 · 빈 Book 구간 {gaps.length}곳</span>
+        <span style={{ color: "#9ca3af" }}>S{range.section} / O{range.owner} · 발급 {occ.length}건{edited.length ? ` · 편집 사용 Book ${edited.length.toLocaleString()}권` : ""} · 빈 Book 구간 {gaps.length}곳</span>
         <span style={{ flex: 1 }} />
         {cand && (hits.length
           ? <span style={tag("#fef2f2", "#b91c1c")}>입력 구간 겹침{hits.length > 1 ? ` ${hits.length}건` : ""}</span>
           : <span style={tag("#dcfce7", "#166534")}>입력 구간 사용 가능</span>)}
+        {/* 입력 구간이 편집에서 쓴 Book 을 덮으면 알린다 — 막지는 않는다(교재와 겹침 허용) `PC-383` */}
+        {cand && (() => {
+          const n = edited.filter((b) => b >= cand.bookStart && b <= cand.bookEnd).length;
+          return n ? <span style={tag("#fffbeb", "#b45309")}>편집 사용 Book {n.toLocaleString()}권 포함</span> : null;
+        })()}
       </div>
       {/* 비어 있는 Book 구간 — 누르면 Start Book 이동 */}
-      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: occ.length ? 8 : 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: occ.length || editSpans.length ? 8 : 0 }}>
         <span style={{ color: "#6b7280", minWidth: 64 }}>빈 구간</span>
         {gaps.length === 0 && <span style={{ color: "#b45309" }}>비어 있는 Book 영역이 없습니다.</span>}   {/* `PC-225` */}
         {gaps.slice(0, 8).map(([a, b]) => (
@@ -76,6 +95,18 @@ export function SobpUsage({ range, cand, exclude, onPickBook }: {
         ))}
         {gaps.length > 8 && <span style={{ color: "#9ca3af" }}>외 {gaps.length - 8}곳</span>}
       </div>
+      {/* 편집에서 쓴 Book — 빈 구간에서 뺀 자리 `PC-383` */}
+      {editSpans.length > 0 && (
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: occ.length ? 8 : 0 }}>
+          <span style={{ color: "#6b7280", minWidth: 64 }}>편집 사용</span>
+          {editSpans.slice(0, 8).map(([a, b]) => (
+            <span key={a} style={{ border: "1px solid #fde68a", background: "#fffbeb", color: "#b45309", borderRadius: 7, padding: "2px 8px", fontSize: 11.5, fontFamily: "ui-monospace,monospace" }}>
+              B{a === b ? a : `${a}~${b}`}
+            </span>
+          ))}
+          {editSpans.length > 8 && <span style={{ color: "#9ca3af" }}>외 {editSpans.length - 8}곳</span>}
+        </div>
+      )}
       {/* 이미 발급된 구간 */}
       {occ.length > 0 && (
         <div style={{ maxHeight: 132, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>

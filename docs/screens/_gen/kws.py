@@ -116,7 +116,7 @@ def license_slide(kind='App Key', co='Study123', open_=False, saved=False, amoun
     return '<div style="position:relative;margin-bottom:8px;display:flex;justify-content:flex-end">%s%s</div>' % (pill, panel)
 
 
-def usage_box(s, o, gaps, occ, ok=True):
+def usage_box(s, o, gaps, occ, ok=True, edits=(), edit_hit=0):
     """구간 사용 현황 (web/components/SobpUsage.tsx) `PC-195` — gaps: ['0~165', …] · occ: [(종류, 고객사, B, P), …]"""
     kc = {'App Key': ('#f5f3ff', '#6d28d9'), 'N Key': ('#eef6ff', '#1d4ed8'), '서비스 티켓': ('#ecfdf5', '#047857')}
     sc = ('<span style="display:inline-flex;align-items:center;gap:3px;border:1px solid #e5e7eb;border-radius:6px;padding:1px 5px 1px 1px;background:#fff;font-size:10.5px">'
@@ -131,11 +131,17 @@ def usage_box(s, o, gaps, occ, ok=True):
     if not gaps:
         g = '<span style="color:#b45309">비어 있는 Book 영역이 없습니다.</span>'   # `PC-225`
     st = tg('입력 구간 사용 가능', '#dcfce7', '#166534') if ok else tg('입력 구간 겹침', '#fef2f2', '#b91c1c')
+    # 편집에서 쓴 Book — 빈 구간에서 빼고 「편집 사용」 줄로 · 입력 구간이 덮으면 알림(막지 않음) `PC-383`
+    if edit_hit:
+        st += ' ' + tg('편집 사용 Book %d권 포함' % edit_hit, '#fffbeb', '#b45309')
+    ed = ''.join('<span style="border:1px solid #fde68a;background:#fffbeb;color:#b45309;border-radius:7px;padding:2px 8px;font-size:11.5px;' + MONO + '">B%s</span>' % x for x in edits)
+    n_ed = sum((int(x.split('~')[1]) - int(x.split('~')[0]) + 1) if '~' in x else 1 for x in edits)
+    ed_row = ('<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span style="color:#6b7280;min-width:64px">편집 사용</span>%s</div>' % ed) if edits else ''
     return ('<div style="margin-top:10px;border:1px solid #eef0f4;border-radius:10px;background:#fafbfc;padding:9px 12px;font-size:12px">'
             '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="color:#374151">구간 사용 현황</b>'
-            '<span style="color:#9ca3af">S%s / O%s · 발급 %d건 · 빈 Book 구간 %d곳</span><span style="flex:1"></span>%s</div>'
-            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span style="color:#6b7280;min-width:64px">빈 구간</span>%s</div>%s</div>'
-            % (s, o, len(occ), len(gaps), st, g, rows))
+            '<span style="color:#9ca3af">S%s / O%s · 발급 %d건%s · 빈 Book 구간 %d곳</span><span style="flex:1"></span>%s</div>'
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span style="color:#6b7280;min-width:64px">빈 구간</span>%s</div>%s%s</div>'
+            % (s, o, len(occ), (' · 편집 사용 Book %d권' % n_ed) if edits else '', len(gaps), st, g, ed_row, rows))
 
 
 def chip(label, on=False):
