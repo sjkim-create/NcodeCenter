@@ -1937,5 +1937,35 @@
   "billNote": "App Key 대장에서 옮김",
   "period": "~2020-04-30",
   "memo": "Caster 사용에 필요한 N Key 만 발급 · SDK 미사용으로 App Key 발급 이력 없음(2026-11-16 확인) — App Key 대장에서 옮김 · 계정 sb.son@funcrews.com"
+ },
+ {
+  "src": "ledger",
+  "no": 69,
+  "kind": "N",
+  "company": "엠베스트-28",
+  "at": "2020-01-01T00:00:00",
+  "by": "",
+  "summary": "Ncode_PDS3 S3/O28/B0 · Book 3권 · P0~511 · 기간 무제한",
+  "params": {
+   "Company Name": "엠베스트-28",
+   "Issued Time": "-",
+   "Valid Until Time": "99999999 (무제한)",
+   "Section": 3,
+   "Owner": 28,
+   "Ticket Version": 1,
+   "Book Start": 0,
+   "Book Volume": 3,
+   "Page Start": 0,
+   "Page Volume": 512,
+   "Code Type": "Ncode_PDS3",
+   "Ticket Type": "Unlimited",
+   "Separate Each Book": "N (1개 티켓 병합)",
+   "구분(대장)": "App Key 대장에서 옮김"
+  },
+  "billing": "미정",
+  "amount": 0,
+  "billNote": "App Key 대장에서 옮김",
+  "period": "무제한",
+  "memo": "앱키 중복 확인(2026-12-04) — App Key 가 아니라 N Key 로 정리 · 계정 support@acebiotek.com"
  }
 ]

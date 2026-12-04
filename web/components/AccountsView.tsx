@@ -527,6 +527,8 @@ export function AccountDetailView({ accountId, embedded = false, onDeleted, rang
   // [티켓 수정] — 위 발급 폼에 그 티켓 값을 채운다. 테두리 = 같은 S/O 의 할당 범위 ∪ 지금 쓰는 구간
   const startEdit = (_k: unknown, i: number) => {
     const r = tickets[i]; if (!r) return;
+    // Owner 범위 레거시 티켓을 나눈 것 — 기존 티켓 ID 가 없어 고쳐도 Google DB 에 반영되지 않는다 → 오류 `PC-382`
+    if (r.splitFrom) { setToast({ ok: false, text: "티켓 ID가 연동되지 않은 티켓이라 수정할 수 없습니다. 수정이 필요하면 개발팀에 문의하세요." }); return; }
     const bs0 = r.bookStart ?? 0, be0 = r.bookEnd ?? (r.bookVol ? bs0 + r.bookVol - 1 : bs0);
     const ps0 = r.pageStart ?? 0, pe0 = r.pageEnd ?? ps0 + (r.pageVol ?? 512) - 1;
     const own = allRanges.find((x) => x.section === r.section && x.owner === r.owner && bs0 >= x.bookStart && bs0 <= x.bookEnd);
@@ -816,6 +818,7 @@ export function AccountDetailView({ accountId, embedded = false, onDeleted, rang
                           {/* 발급일 — 날짜가 없으면(대장 이력) 「—」 `PC-313` */}
                           <span>발급 <b style={{ fontFamily: "ui-monospace,monospace", color: "#374151", fontWeight: 400 }}>{at || "—"}</b></span>
                           {ledger && <span style={{ ...S.tag, background: "#f3f4f6", color: "#6b7280" }} title="개발팀 대장에서 들어온 발급분">대장</span>}
+                          {r.splitFrom && <span style={{ ...S.tag, background: "#fef3c7", color: "#b45309" }} title={`Owner 범위 ${r.splitFrom} 티켓을 나눈 것 · 기존 티켓 ID 미연동`}>티켓 ID 미연동</span>}
                           <span style={{ color: "#d1d5db" }}>·</span>
                           <span>{rangeBooks(r) != null ? `${rangeBooks(r)!.toLocaleString()}권` : "권수 —"}</span>
                           <span style={{ color: "#d1d5db" }}>·</span>
@@ -843,6 +846,7 @@ export function AccountDetailView({ accountId, embedded = false, onDeleted, rang
                         "Valid From Time": from0 || "-",
                         "Valid Until Time": !p.until || p.until === "무제한" ? "무제한" : p.until,
                         Info: ticketInfo(r) || "-",
+                        ...(r.splitFrom ? { "Ticket ID": `미연동 — Owner 범위 ${r.splitFrom} 티켓을 나눔` } : {}),   // `PC-382`
                       } as Record<string, string | number>;
                       return (
                         <div style={{ padding: "12px 14px 14px" }}>

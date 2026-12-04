@@ -262,6 +262,9 @@ def main():
                        "until": x["until"] or "무제한"}
                 a["ranges"].append(rng)
             co = AK.resolve_company(companies, x["match"], ar["section"], ar["owner"])
+            sub = AK.TICKET_COMPANY.get((a["id"].lower(), ar["section"], ar["owner"], ar["bookStart"]))
+            if sub:   # 공용코드 티켓 — 네오노트가 아니라 그 아래 하위 고객사 `PC-380`
+                co = by_nz.get(nz(sub)) or co; a["rev"] = AK.SYNC_REV
             if co and co["id"] != a["companyId"]:
                 rng["coRef"] = co["id"]; rng["coName"] = co["name"]
             elif x["match"] and not co:
@@ -269,6 +272,68 @@ def main():
         a["coRefs"] = sorted({r["coRef"] for r in a["ranges"] if r.get("coRef")})
         if a["coRefs"]:
             linked.append((a["id"], a["company"], sorted({r["coName"] for r in a["ranges"] if r.get("coName")})))
+
+    # ── 앱키 중복 확인 결정(2026-12-04) `PC-379`
+    #   ① 대장에 없던 App Key 계정을 정한 고객사에 더한다(예: support@acebiotek.com → ACE Solution-700)
+    #   ② App Key 가 아니라 N Key 로 볼 티켓은 N Key 대장으로 보낸다(extraNKey — 계정은 그대로 둔다)
+    #   ③ 메일 이력으로 확인한 티켓 발급 사유를 티켓 메모에 적는다
+    def _to_nkey(em, ar):
+        return AK.TICKET_TO_NKEY.get((em.lower(), ar["section"], ar["owner"]))
+    def _xrange(x):
+        ar = x["area"]
+        return {"pt": PT_OF.get(x["pt"], x["pt"]), "section": ar["section"], "sectionEnd": None,
+                "owner": ar["owner"], "ownerEnd": ar["ownerEnd"],
+                "bookStart": ar["bookStart"] if ar["bookStart"] is not None else 0,
+                "bookEnd": ar["bookEnd"] if ar["bookEnd"] is not None else 0,
+                "pageStart": 0, "pageEnd": 511, "count": None, "note": "", "until": x["until"] or "무제한"}
+    have = {a["id"].lower() for a in accounts}
+    def _split(x):   # Owner 가 범위면 Owner 마다 티켓 1개 — 기존 티켓 ID 는 잇지 않는다 `PC-382`
+        r, ar = _xrange(x), x["area"]
+        if ar["ownerEnd"] is None or ar["ownerEnd"] == ar["owner"]:
+            return [r]
+        src = "S%d/O%d~%d/B%s~%s" % (ar["section"], ar["owner"], ar["ownerEnd"], r["bookStart"], r["bookEnd"])
+        return [dict(r, owner=o, ownerEnd=None, splitFrom=src) for o in range(ar["owner"], ar["ownerEnd"] + 1)]
+    for em, coname in AK.ADD_ACCOUNTS.items():
+        if em in have: continue
+        xs = [x for x in ak if x["id"].lower() == em and x["area"]
+              and not any(g in x["gubun"] for g in AK.SKIP_GUBUN) and not _to_nkey(em, x["area"])]
+        if not xs:
+            print("  더할 계정 정보 없음:", em, coname); continue
+        rngs = []
+        for x in xs:
+            for r in _split(x):   # 티켓마다 코드 소유 고객사(이름-S-O → 이름-O) — 고정 고객사가 있으면 그것
+                c = by_nz.get(nz(coname)) if coname else AK.resolve_company(companies, x["match"], r["section"], r["owner"])
+                rngs.append((r, c))
+        rngs.sort(key=lambda rc: (rc[0]["section"], rc[0]["owner"], rc[0]["bookStart"]))
+        co = next((c for _, c in rngs if c), None)   # 본 고객사 = 고객사를 찾은 첫 티켓의 고객사 · 없으면 미연결
+        for r, c in rngs:
+            if c and co and c["id"] != co["id"]:
+                r["coRef"] = c["id"]; r["coName"] = c["name"]
+        out_r = [r for r, _ in rngs]
+        accounts.append({"sheet": "", "company": co["name"] if co else xs[0]["company"], "companyId": co["id"] if co else 0,
+                         "id": xs[0]["id"], "name": xs[0]["company"],
+                         "since": "", "until": "", "appKey": "", "perms": {}, "ranges": out_r,
+                         "note": ("앱키 중복 확인(2026-12-04) — %s 고객사로 등록" % co["name"]) if coname and co else
+                                 ("Owner 범위 티켓을 나눠 적재(2026-12-04)" + ("" if co else " — 고객사 관리에 고객사 없음(미연결)")),
+                         "addr": "", "phone": "", "homepage": "",
+                         "coRefs": sorted({r["coRef"] for r in out_r if r.get("coRef")}), "rev": AK.SYNC_REV})
+        print("  더한 계정:", em, co["name"] if co else "(미연결)", "티켓", len(out_r))
+    extra_nkey = []
+    for (em, s, o), coname in AK.TICKET_TO_NKEY.items():
+        xs = [x for x in ak if x["id"].lower() == em and x["area"] and x["area"]["section"] == s and x["area"]["owner"] == o]
+        co = by_nz.get(nz(coname))
+        if not xs:
+            print("  N Key 로 보낼 티켓 없음:", em, s, o); continue
+        extra_nkey.append({"id": xs[0]["id"], "company": co["name"] if co else coname, "companyId": co["id"] if co else 0,
+                           "since": "", "ranges": [_xrange(x) for x in xs]})
+        for a in accounts:   # 대장 계정에 이미 있던 티켓이면 App Key 쪽에서 뺀다
+            if a["id"].lower() == em:
+                a["ranges"] = [r for r in a["ranges"] if not (r["section"] == s and r["owner"] == o)]
+    for a in accounts:
+        for r in a["ranges"]:
+            n = AK.TICKET_NOTES.get((a["id"].lower(), r["section"], r["owner"]))
+            if n and not r.get("note"):
+                r["note"] = n; a["rev"] = AK.SYNC_REV
 
     # 고객사 시트에만 나오는 권한(현대차 커스텀 익스포트)도 정의에 넣는다 — 기본값 없음(둘 다 X)
     known = {p["key"] for p in perms}
@@ -281,6 +346,8 @@ def main():
 
     out = {"perms": perms, "accounts": accounts,
            "movedToNKey": moved,   # N Key 대장으로 옮긴 계정 — 이미 시드된 브라우저에서도 지운다 `PC-323`
+           "extraNKey": extra_nkey,   # N Key 대장으로 보낸 티켓만 — 계정은 App Key 에 남긴다 `PC-379`
+           "syncRev": AK.SYNC_REV,
            "source": "db/source/Caster_계정_퍼미션_티켓.xlsx · db/source/261116_APP KEY 계정 정보.xlsx",
            "note": "비밀번호는 저장하지 않는다 (PC-103)"}
     json.dump(out, open(os.path.join(WEB, "caster-ledger.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)

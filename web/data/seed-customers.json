@@ -6805,6 +6805,32 @@
    "docs": [],
    "casterLedger": true,
    "services": []
+  },
+  {
+   "id": 538,
+   "name": "liangshishu(네오노트)",
+   "manager": "",
+   "contact": "",
+   "address": "",
+   "bizNo": "",
+   "bankName": "",
+   "accountNo": "",
+   "docs": [],
+   "sub": true,
+   "rev": 380
+  },
+  {
+   "id": 539,
+   "name": "Mark Singleton",
+   "manager": "",
+   "contact": "",
+   "address": "",
+   "bizNo": "",
+   "bankName": "",
+   "accountNo": "",
+   "docs": [],
+   "sub": true,
+   "rev": 380
   }
  ],
  "projects": [

@@ -57,6 +57,12 @@ function hydrate() {
       // 대장 제외 시트(영신사)로만 생긴 고객사는 뺀다 — 앱키 대장 때문에 생긴 레코드 `PC-205`
       const drop = state.companies.filter((c) => c.casterLedger && isCasterExcluded(c.name)).map((c) => c.id);
       if (drop.length) state = { ...state, companies: state.companies.filter((c) => !drop.includes(c.id)) };
+      // 시드에 새로 더한 고객사(rev 표시)를 이미 쓰던 브라우저에도 한 번 더한다 — 공용코드 하위 고객사 `PC-380`
+      const add = (SEED.companies as (Company & { rev?: number })[]).filter((c) => c.rev && !localStorage.getItem(`ncc-co-sync-${c.rev}`)
+        && !state.companies.some((x) => x.id === c.id || x.name.trim().toLowerCase() === c.name.trim().toLowerCase()));
+      if (add.length) state = { ...state, companies: [...state.companies, ...add] };
+      new Set((SEED.companies as { rev?: number }[]).map((c) => c.rev).filter(Boolean)).forEach((r) => localStorage.setItem(`ncc-co-sync-${r}`, "1"));
+      if (add.length) persist();
       subs.forEach((f) => f());
     }
   } catch { /* ignore */ }

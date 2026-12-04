@@ -145,6 +145,7 @@ export type KeyRange = {
   until?: string;          // 사용기간 끝 (YYYY-MM-DD / "무제한")
   ticketId?: number;       // 원장(Key 발급 목록) 티켓 id — [티켓 삭제] 시 함께 제거 `PC-121`
   coRef?: number;          // 이 티켓의 고객사(코드 소유 고객사) — 비면 계정의 본 고객사 `PC-323`
+  splitFrom?: string;      // Owner 범위 레거시 티켓을 나눈 것 — 원래 범위(S/O~/B~). 기존 티켓 ID 미연동 → 수정 불가 `PC-382`
   note?: string;
   info?: string;           // 티켓 Info — 티켓 메모(예: sample) `PC-206`. 없으면 note(대장 안내)
   name?: string;           // 티켓 이름 — 비우면 {고객사}_{S}s_{O}o_{Book Size}b_{Page Size}p_{발급일} `PC-261` `PC-263`
@@ -293,6 +294,7 @@ type LedgerAccount = {
   sheet: string; company: string; companyId: number; id: string; name: string; since: string; until: string;
   appKey: string; perms: Record<string, boolean>; ranges: KeyRange[]; note: string; addr: string; phone: string; homepage: string;
   coRefs?: number[];   // 함께 연결된 고객사 `PC-323`
+  rev?: number;        // 이 결정 차수에 더하거나 고친 계정 `PC-379`
 };
 // 계정 중복 안내 — 이메일(ID)은 계정 하나 `PC-324`
 //   · App Key 계정만 여러 고객사에 걸칠 수 있다(같은 계정을 함께 등록 — App Key 관리 [계정 추가])
@@ -330,8 +332,36 @@ function syncLedger(s: State): State {
   });
   return { accounts, appKeys: s.appKeys.filter((k) => !gone.has(k.accountId)) };
 }
-function seedFromLedger(s: State): State {
-  const rows = casterLedger.accounts as LedgerAccount[];
+// 앱키 중복 확인 · 공용코드 하위 고객사 결정(2026-12-04) 1회 반영 `PC-379` `PC-380`
+//   · 대장에 새로 더한 계정(ACE Solution 의 support@acebiotek.com · 하위 고객사 Mark Singleton 의 msingleton@notebot.ai)을 넣는다
+//   · N Key 로 정리한 티켓(extraNKey)은 App Key 계정 티켓에서 뺀다 · 메일 이력 메모는 비어 있을 때만 적는다
+//   · 공용코드(네오노트) 티켓의 고객사를 대장대로 하위 고객사로 바꾼다
+const SYNC_REV = (casterLedger as { syncRev?: number }).syncRev ?? 0;
+const EXTRA_NKEY = ((casterLedger as { extraNKey?: { id: string; ranges: KeyRange[] }[] }).extraNKey ?? []);
+function syncLedgerRev(s: State): State {
+  const rows = (casterLedger.accounts as LedgerAccount[]).filter((r) => r.rev === SYNC_REV);
+  const have = new Set(s.accounts.map((a) => a.id.toLowerCase()));
+  const added = seedFromLedger({ accounts: [], appKeys: [] }, rows.filter((r) => !have.has((r.id || "").toLowerCase())));
+  const accounts = s.accounts.map((a) => {
+    const lid = a.id.toLowerCase();
+    let tickets = a.tickets ?? [];
+    const nk = EXTRA_NKEY.filter((m) => m.id.toLowerCase() === lid).flatMap((m) => m.ranges);
+    if (nk.length) tickets = tickets.filter((t) => !nk.some((r) => t.section === r.section && t.owner === r.owner));
+    const r = a.seeded ? rows.find((x) => (x.id || "").toLowerCase() === lid) : undefined;
+    if (r) tickets = tickets.map((t) => {
+      const lr = r.ranges.find((x) => sameRange(t, x));
+      if (!lr) return t;
+      const x = lr.note && !t.note ? { ...t, note: lr.note } : t;
+      return lr.coRef && lr.coRef !== t.coRef ? { ...x, coRef: lr.coRef } : x;
+    });
+    if (r) return { ...a, tickets, coRefs: r.coRefs ?? [] };
+    return tickets === a.tickets ? a : { ...a, tickets };
+  });
+  for (const k of added.appKeys) k.id = seq++;
+  return { accounts: [...accounts, ...added.accounts], appKeys: [...s.appKeys, ...added.appKeys] };
+}
+function seedFromLedger(s: State, only?: LedgerAccount[]): State {
+  const rows = only ?? (casterLedger.accounts as LedgerAccount[]);
   const have = new Set(s.accounts.map((a) => a.id.toLowerCase()));
   const accounts = [...s.accounts];
   const appKeys = [...s.appKeys];
@@ -385,6 +415,11 @@ function hydrate() {
     }
     // 261116 계정 정보 반영 1회 `PC-323` — 매번 하면 고친 티켓(Book 시작 변경 등)을 대장 값으로 다시 더하게 된다
     if (!localStorage.getItem("ncc-caster-sync-322")) { state = syncLedger(state); localStorage.setItem("ncc-caster-sync-322", "1"); }
+    if (SYNC_REV && !localStorage.getItem(`ncc-caster-sync-${SYNC_REV}`)) {   // 대장 결정 차수 1회 `PC-379` `PC-380`
+      state = syncLedgerRev(state);
+      seq = Math.max(0, ...state.appKeys.map((k) => k.id)) + 1;
+      localStorage.setItem(`ncc-caster-sync-${SYNC_REV}`, "1");
+    }
     persist();
     subs.forEach((f) => f());
   } catch { /* */ }

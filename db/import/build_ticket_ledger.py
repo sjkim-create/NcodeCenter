@@ -111,7 +111,10 @@ for row in ws.iter_rows(min_row=2, values_only=True):
 sys.path.insert(0, HERE)
 import appkey_accounts_261116 as AK
 _cl = os.path.join(WEB, "caster-ledger.json")
-_moved = json.load(open(_cl, encoding="utf-8")).get("movedToNKey", []) if os.path.exists(_cl) else []
+_cld = json.load(open(_cl, encoding="utf-8")) if os.path.exists(_cl) else {}
+_moved = [dict(m, _memo=AK.NKEY_ONLY_NOTE) for m in _cld.get("movedToNKey", [])]
+# 앱키 중복 확인(2026-12-04) — App Key 가 아니라 N Key 로 정리한 티켓 `PC-379`
+_moved += [dict(m, _memo=AK.TICKET_TO_NKEY_NOTE) for m in _cld.get("extraNKey", [])]
 for m in _moved:
     for r in m["ranges"]:
         pt = {"PDS3": "Ncode_PDS3", "PDS2": "Ncode_PDS2", "PDS4": "Scode"}.get(r["pt"], r["pt"])
@@ -120,7 +123,7 @@ for m in _moved:
         add(r["section"], pt, r["owner"], r.get("bookStart"), r.get("bookEnd"), m["company"],
             "App Key 대장에서 옮김", "", pages, m.get("since") or "",
             "무제한" if until == "무제한" else "~" + until,
-            f"{AK.NKEY_ONLY_NOTE} · 계정 {m['id']}")
+            f"{m['_memo']} · 계정 {m['id']}")
 
 json.dump(tickets, open(os.path.join(WEB, "ticket-ledger.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1)

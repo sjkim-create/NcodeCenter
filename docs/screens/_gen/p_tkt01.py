@@ -475,6 +475,8 @@ def build():
               fr(H + kws.grid(left(h=col_h(1000)), mid(h=col_h(1000)), detail('hist', sel_idx=1, open_=True)), 1000),
               [('티켓 내역 줄', '클릭', '오른쪽 칸에 Key 정보', '머리 <b>Key 정보</b> + <b>발급됨</b> · Company Name · Account Id · App Key · Ticket Name · Code Type · Section · Owner · Owner Size · Book · Page · Valid From / Until Time · Info'),
                ('[티켓 수정]', '클릭', 'S11', 'Key 정보 아래 오른쪽 — [티켓 발급] 탭의 폼이 그 티켓 값으로 채워진다 <code>PC-193</code> <code>PC-238</code>'),
+               ('티켓 ID 미연동 티켓', '—', '태그 · Key 정보', 'Owner 범위 레거시 티켓을 나눈 것 — 줄에 <b>티켓 ID 미연동</b> 태그(마우스 = 원래 범위) · Key 정보 <b>Ticket ID = 미연동 — Owner 범위 {원래 범위} 티켓을 나눔</b> <code>PC-382</code>'),
+               ('[티켓 수정] — 티켓 ID 미연동', '클릭', '오류', '고치지 않음 · <b>티켓 ID가 연동되지 않은 티켓이라 수정할 수 없습니다. 수정이 필요하면 개발팀에 문의하세요.</b> <code>PC-382</code>'),
                ('정산 배지', '—', '줄 오른쪽', '미정 · 유료(금액) · 무료 · 체험(D-day / 만료) <code>PC-177</code> · 입력은 S13 정산 탭'),
                ('발급분 없음', '—', '빈 안내', '<b>발급한 티켓이 없습니다.</b> · [티켓 발급으로] (키가 없으면 [계정 정보에서 App Key 생성])')]))
 

@@ -917,6 +917,11 @@ _mem = {f"{k}:{s}:{o}": set() for (k, s, o) in COMMON_CODES}
 for r in compact:
     ck = f"{r['k']}:{r['s']}:{r['o']}"
     if ck in _mem and r.get("cu"): _mem[ck].add(r["cu"])
+# 공용코드로 받은 App Key 티켓의 하위 고객사 — 네오노트에 바로 달지 않고 하위 고객사로 `PC-380`
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import appkey_accounts_261116 as _AK
+for _nm, (_k, _s, _o) in _AK.SUB_COMPANIES.items():
+    _mem.setdefault(f"{_k}:{_s}:{_o}", set()).add(_nm)
 member_json = {ck: sorted(v) for ck, v in _mem.items()}
 json.dump(member_json, open(os.path.join(WEB, "common-members.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 print("common-members.json ·", " · ".join(f"{ck}={len(v)}" for ck, v in member_json.items()))
@@ -933,7 +938,8 @@ for _ck, _names in member_json.items():
         _existing_nz.add(nz(_cu))
         _next_cid += 1
         companies.append({"id": _next_cid, "name": _cu, "manager": "", "contact": "", "address": "",
-                          "bizNo": "", "bankName": "", "accountNo": "", "docs": [], "sub": True})
+                          "bizNo": "", "bankName": "", "accountNo": "", "docs": [], "sub": True,
+                          **({"rev": _AK.SYNC_REV} if _cu in _AK.SUB_COMPANIES else {})})   # 이미 쓰던 브라우저에도 더한다 `PC-380`
         _sub_added += 1
 print(f"하위(공통코드 사용) 고객사 회사레코드 생성 {_sub_added}건 → 총 고객사 {len(companies)}")
 
