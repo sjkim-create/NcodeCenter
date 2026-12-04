@@ -400,6 +400,25 @@ def ticket_info():
            '<li>총량이 <b>약 60,000개</b>뿐이라, 책의 양이 많지 않으면 <b>book 으로 코드를 나누지 않습니다</b>. 업체 구분에는 S/O 를 써 왔고, 분량이 늘어난 업체만 <b>book 번호(=OID index)</b> 로 나눠 관리했습니다.</li>'
            '<li>SOBP(PDS2·PDS3·PDS4) 좌표 관리와 달리 <b>index 로만</b> 관리합니다. 좌표로 보려면 <b>SOBP 맵에서 종류 [OID]</b> 로 필터하세요.</li>'
            '<li style="color:#6b7280">OID 는 티켓을 <b>새로 발급하지 않는</b> 코드 종류입니다(위 N Key 표 참고). 이력만 남아 있습니다.</li></ul></div>')
+    # 레거시 티켓 적재 — 결정 이력 `PC-381` `PC-382` (web/components/TicketInfoView.tsx 그대로)
+    lth = 'text-align:left;padding:9px 12px;background:#eef0f4;color:#374151;font-weight:700;font-size:12px;border-bottom:1px solid #e5e7eb'
+    ltd = 'padding:9px 12px;vertical-align:top;border-top:1px solid #f1f3f6;line-height:1.7'
+    lrow = lambda k, v, bg='': '<tr%s><td style="%s;font-weight:700">%s</td><td style="%s">%s</td></tr>' % (' style="background:#fffbeb"' if bg else '', ltd, k, ltd, v)
+    legacy = (card + '<div style="font-weight:700;font-size:14px;margin-bottom:8px">레거시 티켓 적재 — 결정 이력 '
+              '<span style="font-weight:400;color:#9ca3af;font-size:12px">· 2026-12-04</span></div>'
+              '<table style="border-collapse:collapse;font-size:13px;width:100%%"><tr><th style="%s;width:180px">항목</th><th style="%s">결정</th></tr>' % (lth, lth)
+              + lrow('업무 순서', '<b>키 발급이 먼저</b> 된다는 전제로 업무를 진행합니다(편집 데이터는 그 뒤에 들어옴).')
+              + lrow('티켓 범위와 교재', '티켓 범위 안에 해당 교재가 <b>없어도</b> 적재합니다.')
+              + lrow('티켓 고객사 ≠ 교재 고객사', '<b>티켓을 가진 고객사</b>를 기준으로 적재합니다.')
+              + lrow('한 계정에 여러 고객사', 'liangshishu.service@gmail.com → Liangshishu · support@acebiotek.com → ACE Solution(엠베스트 S3/O28/B0~2 는 N Key)')
+              + lrow('공용코드(네오노트) App Key 티켓', '네오노트에 바로 달지 않고 <b>네오노트 아래 하위 고객사</b>를 만들어 발급 — liangshishu(네오노트) ← S3/O27/B1239 · Mark Singleton ← S3/O27/B524')
+              + lrow('Owner 가 범위인 App Key 티켓', '<ul style="margin:0;padding-left:18px;line-height:1.9">'
+                     '<li><b>티켓 생성</b> — 적재할 때 Owner 범위의 수만큼 티켓을 <b>나눠 만듭니다</b>. 예: Owner 0 · Owner Size 3 → Owner 0 · 1 · 2 티켓 3개</li>'
+                     '<li><b>기존 티켓 ID 연동 제외</b> — 나눈 티켓은 Google DB 의 기존 단일 티켓과 하나씩 맞출 수 없어 기존 티켓 ID 를 잇지 않습니다.</li>'
+                     '<li><b>수정 제약</b> — 티켓 ID 가 이어지지 않아 고쳐도 Google DB 에 반영되지 않으므로, NcodeCenter 에서 고치려 하면 오류가 납니다.</li>'
+                     '<li><b>수정 요청</b> — 이런 티켓을 고쳐야 하면 <b>개발팀에 문의</b>해 수동으로 고칩니다.</li>'
+                     '<li style="color:#6b7280">대상: S3/O54~56/B0~8191 · S44/O300~301/B0~255 · S44/O303~316/B0~255 · S44/O281~289/B0~255</li></ul>', 1)
+              + '</table></div>')
     common = ('<div style="margin-top:16px;border:1px solid #bfdbfe;background:#eff6ff;border-radius:10px;padding:14px 16px;font-size:12.5px;color:#1e3a8a;line-height:1.9">'
               '<div style="font-weight:700;margin-bottom:6px">세 티켓 공통</div><ul style="margin:0;padding-left:18px">'
               '<li>고객사에 <b>할당된 SOBP 안에서만</b> 발급 · 지정합니다.</li>'
@@ -408,7 +427,7 @@ def ticket_info():
               '<li>SOBP 할당에는 기간이 없고(한 번 할당받은 고객사가 영구 소유), <b>사용기간은 티켓에만</b> 있습니다.</li></ul></div>')
     return ('<div style="max-width:1100px"><p style="margin:0 0 16px;color:#6b7280;font-size:13px">고객사가 코드를 직접 쓸 때 주는 티켓은 세 가지입니다. '
             '무엇을 쓰는 고객인지에 따라 고릅니다. <b>사내 편집에는 티켓이 필요 없습니다.</b></p>'
-            + tbl + relc + pick + sec + oid + common + '</div>')
+            + tbl + relc + pick + sec + oid + legacy + common + '</div>')
 
 
 def must_know():
@@ -591,9 +610,9 @@ def build():
         'S7', '티켓 정보', '기본',
         '<b>App Key · N Key · 서비스 티켓</b>이 각각 무엇에 쓰이는지 비교한다 <code>PC-245</code> <code>PC-246</code> — '
         '쓰는 곳 · 형태 · 계정 · 권한 · 기간 · 정산 · 발급 화면, 「어떤 티켓을 주나」, N Key 프로필별 Section 표(발급 화면과 같은 값), '
-        '<b>OID 안내 카드</b> <code>PC-325</code>, 세 티켓 공통 규칙. '
+        '<b>OID 안내 카드</b> <code>PC-325</code>, <b>레거시 티켓 적재 결정 이력</b> <code>PC-381</code> <code>PC-382</code>, 세 티켓 공통 규칙. '
         '읽기 전용이다. 옛 [OID 관리대장] 탭의 설명이 OID 안내 카드로 들어왔다.',
-        frame('INF-01', '코드 관리 정보', content(3), height=1500),
+        frame('INF-01', '코드 관리 정보', content(3), height=2000),
         [('App Key 관계 카드', '조회', '—', '고객사 → 계정(여러 개) → <b>App Key 1개</b>(자동) + <b>티켓 여러 개</b>(계정 소속) <code>PC-247</code>'),
          ('발급 · 지정 화면 링크', '클릭', '<code>TKT-01</code> · <code>TKT-02</code> · <code>MEM-02</code>', 'App Key 관리 · N Key 관리 · 고객사 관리'),
          ('N Key Section 표', '조회', '—', '발급 화면이 쓰는 값 그대로 — LEGACY / HYBRID × PDS2 / PDS3 <code>PC-219</code>'),
@@ -602,6 +621,10 @@ def build():
           '② 약 60,000개라 book 미분할 ③ index 로 관리 · 좌표는 SOBP 맵 [OID] 필터 ④ 새로 발급하지 않음 · 이력만 '
           '<code>PC-325</code>'),
          ('OID 좌표 조회', '이동', '<code>SOB-01</code>', 'SOBP 맵 종류 [OID] 필터'),
+         ('레거시 티켓 적재 — 결정 이력', '조회', '—',
+          '2026-12-04 개발팀 확인에 대한 결정 6항목 — ① 키 발급이 먼저(전제) ② 티켓 범위에 교재가 없어도 적재 ③ 티켓 고객사 ≠ 교재 고객사면 티켓 고객사 기준 '
+          '④ 한 계정 여러 고객사 정리 ⑤ 공용코드(네오노트) 티켓은 하위 고객사 ⑥ <b>Owner 가 범위인 App Key 티켓</b> — Owner 수만큼 나눠 적재 · 기존 티켓 ID 연동 안 함 · '
+          'NcodeCenter 에서 고치면 오류 · 수정은 개발팀 문의(노란 행) <code>PC-381</code> <code>PC-382</code>'),
          ('세 티켓 공통', '조회', '—',
           '4항목 — ① 할당된 SOBP 안에서만 발급 · 지정 ② 세 티켓끼리 SOBP 겹침 불가(고객사 가리지 않고 전체 발급분과 비교) '
           '③ 지우지 않고 [티켓 수정] ④ SOBP 할당은 기간 없음(영구 소유) · 사용기간은 티켓에만')]))

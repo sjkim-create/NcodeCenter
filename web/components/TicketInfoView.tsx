@@ -139,6 +139,53 @@ export default function TicketInfoView() {
         </ul>
       </div>
 
+      {/* 레거시 티켓 적재 — 개발팀 확인에 대한 결정 이력 `PC-381` `PC-382` */}
+      <div style={{ ...S.card, padding: "14px 16px" }}>
+        <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>레거시 티켓 적재 — 결정 이력 <span style={{ fontWeight: 400, color: "#9ca3af", fontSize: 12 }}>· 2026-12-04</span></div>
+        <table style={{ borderCollapse: "collapse", fontSize: 13, width: "100%" }}>
+          <thead>
+            <tr>
+              <th style={{ ...hdr, textAlign: "left", width: 180 }}>항목</th>
+              <th style={{ ...hdr, textAlign: "left" }}>결정</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style={{ ...cell, fontWeight: 700 }}>업무 순서</td>
+              <td style={cell}><b>키 발급이 먼저</b> 된다는 전제로 업무를 진행합니다(편집 데이터는 그 뒤에 들어옴).</td>
+            </tr>
+            <tr>
+              <td style={{ ...cell, fontWeight: 700 }}>티켓 범위와 교재</td>
+              <td style={cell}>티켓 범위 안에 해당 교재가 <b>없어도</b> 적재합니다.</td>
+            </tr>
+            <tr>
+              <td style={{ ...cell, fontWeight: 700 }}>티켓 고객사 ≠ 교재 고객사</td>
+              <td style={cell}><b>티켓을 가진 고객사</b>를 기준으로 적재합니다.</td>
+            </tr>
+            <tr>
+              <td style={{ ...cell, fontWeight: 700 }}>한 계정에 여러 고객사</td>
+              <td style={cell}>liangshishu.service@gmail.com → Liangshishu · support@acebiotek.com → ACE Solution(엠베스트 S3/O28/B0~2 는 N Key)</td>
+            </tr>
+            <tr>
+              <td style={{ ...cell, fontWeight: 700 }}>공용코드(네오노트) App Key 티켓</td>
+              <td style={cell}>네오노트에 바로 달지 않고 <b>네오노트 아래 하위 고객사</b>를 만들어 발급 — liangshishu(네오노트) ← S3/O27/B1239 · Mark Singleton ← S3/O27/B524</td>
+            </tr>
+            <tr style={{ background: "#fffbeb" }}>
+              <td style={{ ...cell, fontWeight: 700 }}>Owner 가 범위인 App Key 티켓</td>
+              <td style={cell}>
+                <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.9 }}>
+                  <li><b>티켓 생성</b> — 적재할 때 Owner 범위의 수만큼 티켓을 <b>나눠 만듭니다</b>. 예: Owner 0 · Owner Size 3 → Owner 0 · 1 · 2 티켓 3개</li>
+                  <li><b>기존 티켓 ID 연동 제외</b> — 나눈 티켓은 Google DB 의 기존 단일 티켓과 하나씩 맞출 수 없어 기존 티켓 ID 를 잇지 않습니다.</li>
+                  <li><b>수정 제약</b> — 티켓 ID 가 이어지지 않아 고쳐도 Google DB 에 반영되지 않으므로, NcodeCenter 에서 고치려 하면 오류가 납니다.</li>
+                  <li><b>수정 요청</b> — 이런 티켓을 고쳐야 하면 <b>개발팀에 문의</b>해 수동으로 고칩니다.</li>
+                  <li style={{ color: "#6b7280" }}>대상: S3/O54~56/B0~8191 · S44/O300~301/B0~255 · S44/O303~316/B0~255 · S44/O281~289/B0~255</li>
+                </ul>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       {/* 세 티켓 공통 규칙 */}
       <div style={{ border: "1px solid #bfdbfe", background: "#eff6ff", borderRadius: 10, padding: "14px 16px", fontSize: 12.5, color: "#1e3a8a", lineHeight: 1.9 }}>
         <div style={{ fontWeight: 700, marginBottom: 6 }}>세 티켓 공통</div>
