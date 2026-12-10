@@ -942,7 +942,7 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
                 </td>
                 {/* NCP2명 — casterN 에서 내보낸 ncp2 파일명(자동 · 직접 등록 가능) · 프로젝트명 열은 두지 않는다 `PC-369` */}
                 <td style={{ ...S.td, textAlign: "left", maxWidth: 220, fontSize: 11, fontFamily: "ui-monospace,monospace", wordBreak: "break-all" }}>
-                  {r.f ? <span style={{ color: "#374151" }}>{r.f}</span> : <span style={{ color: "#d1d5db" }} title="casterN 에서 ncp2 를 내보내면 채워집니다">미연동</span>}
+                  {r.f ? <span style={{ color: "#374151" }}>{r.f}</span> : <span style={{ color: "#d1d5db" }} title="ncp2 파일이 없습니다 — NCP2 없이 작업하는 필기펜 교재이거나, casterN 에서 아직 내보내지 않은 교재입니다">미연동-필기펜</span>}
                 </td>
                 <td style={S.td}>{(() => { const st = typeof r.sp === "number" ? r.sp : 1; return `${st.toLocaleString()}~${(st + r.pg - 1).toLocaleString()}`; })()}<div style={{ fontSize: 10, color: "#9ca3af" }}>{r.pg.toLocaleString()}p</div></td>
                 {/* 심볼 개수 (합계) */}

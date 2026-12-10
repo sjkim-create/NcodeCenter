@@ -446,9 +446,9 @@ def book_list(rows=None, share=False, filtered=False, empty=False, sort=None,
                 dcv = ('<div style="font-size:10px;color:#9ca3af;font-weight:400">'
                        '<s>₩%s</s> <span style="color:#dc2626;font-weight:700">−%d%%</span>'
                        '</div>' % (dc[0], dc[1]))
-            # NCP2명 — casterN 에서 내보낸 ncp2 파일명(자동 · 직접 등록 가능) · 없으면 미연동 `PC-369`
+            # NCP2명 — casterN 에서 내보낸 ncp2 파일명(자동 · 직접 등록 가능) · 없으면 미연동-필기펜 `PC-369` `PC-397`
             ncp2 = (('<span style="color:#374151">%s</span>' % fn) if fn and fn != '—' else
-                    '<span style="color:#d1d5db" title="casterN 에서 ncp2 를 내보내면 채워집니다">미연동</span>')
+                    '<span style="color:#d1d5db" title="ncp2 파일이 없습니다 — NCP2 없이 작업하는 필기펜 교재이거나, casterN 에서 아직 내보내지 않은 교재입니다">미연동-필기펜</span>')
             body += ('<tr>'
                      '<td style="color:#9ca3af;font-family:ui-monospace,monospace">%d</td>%s'
                      '<td><span style="font-size:11px;background:%s;color:%s;border-radius:5px;'
@@ -1129,8 +1129,8 @@ def build3():
          ('교재명 열', '표시', '—', 'NPROJ 타이틀(없으면 파일명)로 채워지고 교재 편집에서 고친 값 <code>PC-284</code>'),
          ('NCP2명 열', '표시', '—',
           '<b>교재명 오른쪽</b> · casterN 에서 내보낸 <b>ncp2 파일명</b>(자동 · 직접 등록 포함). '
-          '없으면 <b>미연동</b> <code>PC-369</code> — 옛 프로젝트명(.nproj) 열 <code>PC-282</code> 폐지'),
-         ('미연동', 'hover', '툴팁', '<b>casterN 에서 ncp2 를 내보내면 채워집니다</b>'),
+          '없으면 <b>미연동-필기펜</b> <code>PC-397</code> — 옛 프로젝트명(.nproj) 열 <code>PC-282</code> 폐지'),
+         ('미연동-필기펜', 'hover', '툴팁', '<b>ncp2 파일이 없습니다 — NCP2 없이 작업하는 필기펜 교재이거나, casterN 에서 아직 내보내지 않은 교재입니다</b>'),
          ('ncp2 최종수정 열', '표시', '—', 'casterN 에서 ncp2 를 마지막으로 고친 날짜(자동)'),
          ('페이지 열', '표시', '—', '<b>{시작}~{끝}</b> + 아래 <b>{n}p</b>'),
          ('메모 열', '표시', '—', '⚠ 메모 글이 아니라 <b>업무 원장(요청·처리·메모) 건수</b>')]
@@ -1320,8 +1320,8 @@ def build3():
           '<b>기본 정보·심볼 입력·산출물은 초기화</b>'),
          ('[복제] 행 클릭', '참고', '—', '버튼만 복제로 동작 — 행 자체를 누르면 수정으로 들어간다'),
          ('NCP2명', '규칙', '자동',
-          '복제본의 NCP2명은 비어 있다가(<b>미연동</b>) casterN 에서 새 작업을 내보내면 채워진다 '
-          '<code>PC-282</code> <code>PC-369</code> (저장 때 ncp2 파일명 중복 검사는 폐지)')] + NAV3))
+          '복제본의 NCP2명은 비어 있다가(<b>미연동-필기펜</b>) casterN 에서 새 작업을 내보내면 채워진다 '
+          '<code>PC-282</code> <code>PC-369</code> <code>PC-397</code> (ncp2 파일명은 같은 S/O/B 안에서만 중복 차단 <code>PC-395</code>)')] + NAV3))
 
     B.append((
         'S14', '확장 언어 그룹 고객사 — 슬롯 탭 · [전체] [🌐 확장 언어 16] · S/O/B 확장 칩', '분기',
