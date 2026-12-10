@@ -70,21 +70,14 @@ export function addServiceTicket(t: Omit<ServiceTicket, "id" | "no" | "at">): Se
   persist(); notify();
   return rec;
 }
-/** 여러 장 한 번에 — 기존 공용 코드 교재의 사용 고객사 티켓 자동 발급용 `PC-292` */
-export function addServiceTicketsBulk(ts: Omit<ServiceTicket, "id" | "no" | "at">[]) {
-  if (!ts.length) return;
+/** 조건에 맞는 티켓을 지운다 — 예전 자동 발급 테스트 티켓 정리용 `PC-392` · 지운 장수를 돌려준다 */
+export function removeServiceTickets(pred: (t: ServiceTicket) => boolean): number {
   hydrateServiceTickets();
-  let id = Math.max(0, ...list.map((x) => x.id)), no = Math.max(0, ...list.map((x) => x.no));
-  const at = nowKst();
-  list = [...ts.map((t) => ({ ...t, id: ++id, no: ++no, at })).reverse(), ...list];
+  const n = list.filter(pred).length;
+  if (!n) return 0;
+  list = list.filter((t) => !pred(t));
   persist(); notify();
-}
-/** 조건에 맞는 티켓을 테스트 티켓으로 표시 `PC-295` */
-export function markTestTickets(pred: (t: ServiceTicket) => boolean) {
-  hydrateServiceTickets();
-  if (!list.some((t) => pred(t) && !t.test)) return;
-  list = list.map((t) => (pred(t) ? { ...t, test: true } : t));
-  persist(); notify();
+  return n;
 }
 /** 정산 등록 — 유료면 금액, 체험이면 만료일을 함께 둔다 `PC-176` */
 export function setServiceBilling(id: number, patch: { billing: Billing; amount?: number; currency?: "KRW" | "USD"; fxRate?: number; trialUntil?: string; billNote?: string; by?: string }) {

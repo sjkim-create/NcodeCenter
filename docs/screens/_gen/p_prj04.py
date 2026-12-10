@@ -160,19 +160,17 @@ def coord_ext(picked=(964, 965), open_=False, taken=None, mode='edit', so_open=F
         kind = field('코드 종류', '<div class="inp" style="background:#f3f4f6;color:#6b7280">PDS2</div>')
     cells = (so + book + kind
              + field('확장 언어 코드 · 복수 선택 (%d / %d개)' % (len(picked), len(EXT_ALL)), ext_select(picked, open_, taken))
-             + field('사용 고객사 (서비스 티켓)',
-                     '<div class="inp ro"><span style="font-size:11px;background:#f3e8ff;color:#7e22ce;'
-                     'border-radius:5px;padding:2px 7px;font-weight:700">%s</span></div>' % SUB_CU))
+             + field('사용 고객사 (하위 고객사)', sel(SUB_CU)))   # 교재 등록 때 고른다 `PC-392`
     return ('<div class="card" style="border-color:#e9d5ff;background:#faf5ff"><div class="hd" style="display:flex;align-items:center;gap:8px;color:#6b21a8">사용할 코드'
             '<span style="font-size:11px;background:#a855f7;color:#fff;border-radius:5px;padding:2px 7px;font-weight:700">공유 코드 · 여러 고객사 사용</span></div><div class="bd">'
             '<div style="display:grid;grid-template-columns:1.3fr .9fr .9fr 1.6fr 1.1fr;gap:10px;'
             'align-items:start">%s</div>%s'
             '<div style="font-size:11.5px;color:#6b21a8;margin-top:8px">여러 고객사가 Book 번호만 나눠 쓰는 코드입니다 — '
-            '사용 고객사는 <b>이 Book 에 서비스 티켓을 받은 고객사</b>로 표시됩니다.</div></div></div>'
+            '<b>사용 고객사</b>를 미리 고르면 casterN 에서 들어올 때 그 고객사로 이어집니다.</div></div></div>'   # `PC-392`
             % (cells, slot_block(picked)))
 
 
-def coord(mode='edit', share=False, sub_err=False):
+def coord(mode='edit', share=False, sub_open=False, book_open=False):
     # mode='dup' — [복제]로 연 등록 폼: 코드(S/O·Book·종류)를 **원본에 고정**한다 `PC-112`
     dup = (mode == 'dup')
     so = ('<div class="inp" style="background:#fff"><b style="font-family:ui-monospace,monospace">%s</b> '
@@ -185,15 +183,21 @@ def coord(mode='edit', share=False, sub_err=False):
             else '할당된 S/O가 여러 개면 선택 · <b>좌표만</b> 나온다 <code>PC-083</code>')
     sub = ''
     if share:
-        # 고르지 않는다 — 이 S/O/B 를 덮는 서비스 티켓의 고객사가 상태값으로 뜬다 `PC-289`
-        #   sub_err = 덮는 티켓이 없는 경우(티켓 없음)
-        badge = ('<span style="color:#9ca3af">티켓 없음</span>' if sub_err else
-                 '<span style="font-size:11px;background:#f3e8ff;color:#7e22ce;border-radius:5px;'
-                 'padding:2px 7px;font-weight:700">아들과딸</span>')
-        sub = field('사용 고객사 (서비스 티켓)', '<div class="inp ro">%s</div>' % badge, False, None,
-                    '<b>고르지 않는다</b> — 이 S/O/B 를 덮는 <b>서비스 티켓의 고객사</b>(교재 소유 고객사 <code>PC-291</code>) '
-                    '· 만료 · 대기면 이름 뒤에 상태 · 티켓이 없으면 등록된 이름을 흐리게 + <b>⚠ 티켓 필요</b> '
-                    '<code>PC-290</code> · 그것도 없으면 <b>티켓 없음</b> <code>PC-289</code>')
+        # 사용 고객사(하위 고객사) — 교재 등록 때 고른다 `PC-392`
+        #   첫 항목 「상위 고객사 ({고객사})」(비우면 상위 소유 · 필수 아님) · 후보 = 고객사 관리에서 지정한 하위 고객사
+        #   sub_open = 셀렉트 펼침(S6)
+        pop = ''
+        if sub_open:
+            it = 'padding:5px 10px;white-space:nowrap'
+            pop = ('<div style="position:absolute;z-index:30;top:36px;left:0;width:100%%;min-width:220px;background:#fff;'
+                   'border:1px solid #cbd5e1;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.14);font-size:12px;overflow:hidden">'
+                   '<div style="%s;color:#6b7280">상위 고객사 (웅진씽크빅)</div>'
+                   '<div style="%s;background:#2563eb;color:#fff">아들과딸</div>'
+                   '<div style="%s">한솔교육</div>'
+                   '<div style="%s">천재교육</div></div>' % (it, it, it, it))
+        sub = field('사용 고객사 (하위 고객사)', '<div style="position:relative">%s%s</div>' % (sel('아들과딸'), pop), False, None,
+                    '첫 항목 <b>상위 고객사 ({고객사})</b> — 비우면 상위 고객사 소유 · 필수 아님 · '
+                    '후보 = <b>고객사 관리에서 그 공통코드의 하위 고객사로 지정한 고객사</b> <code>PC-392</code>')
     # 코드 종류는 **Book 다음**에 온다 `PC-054`
     if dup:
         kind_f = field('코드 종류 (수정 불가)',
@@ -212,8 +216,23 @@ def coord(mode='edit', share=False, sub_err=False):
     else:
         kind_f = field('코드 종류', sel('PDS3'), True, None,
                        '<b>PDS2 · PDS3 · PDS4 · OID</b> 중 선택 <code>PC-052</code>')
-        book_f = field('Book (사용 가능 번호)', sel('B431'), True, None,
-                       '<b>이미 쓴 Book 은 나오지 않는다</b> <code>PC-112</code> · '
+        # 같은 고객사가 이미 쓴 Book 은 「B{n} [사용중]」으로 함께 보인다 `PC-394` — book_open = 셀렉트 펼침(S1)
+        bpop = ''
+        if book_open:
+            it = 'padding:4px 10px;white-space:nowrap;font-family:ui-monospace,monospace'
+            used = ('<span style="margin-left:6px;font-size:10px;padding:0 5px;border-radius:5px;background:#fff7ed;'
+                    'color:#c2410c;font-weight:700;font-family:inherit">사용중</span>')
+            bpop = ('<div style="position:absolute;z-index:30;top:36px;left:0;width:100%%;min-width:170px;background:#fff;'
+                    'border:1px solid #cbd5e1;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.14);font-size:12px;overflow:hidden">'
+                    '<div style="%s">B429</div><div style="%s">B430%s</div>'
+                    '<div style="%s;background:#2563eb;color:#fff">B431</div>'
+                    '<div style="%s">B432</div><div style="%s">B433%s</div>'
+                    '<div style="padding:4px 10px;color:#2563eb;font-size:11px;border-top:1px solid #eef0f4">＋ 100개 더 보기</div></div>'
+                    % (it, it, used, it, it, it, used))
+        book_f = field('Book (사용 가능 번호 · 100개 표시 · 사용중 2)',
+                       '<div style="position:relative">%s%s</div>' % (sel('B431'), bpop), True, None,
+                       '<b>같은 고객사가 이미 쓴 Book</b> 은 <b>B{n} [사용중]</b> 으로 함께 나오고 고를 수 있다 '
+                       '(다른 고객사 · 다른 사용 고객사 · 다른 코드 종류가 쓴 Book 은 나오지 않는다) <code>PC-394</code> · '
                        '입력칸에 번호를 <b>바로 칠 수 있고</b>, 목록 아래 <b>＋ 100개 더 보기</b> 를 눌러도 '
                        '<b>셀렉트가 닫히지 않는다</b> <code>PC-054</code> <code>PC-057</code>')
     banner = ''
@@ -225,8 +244,8 @@ def coord(mode='edit', share=False, sub_err=False):
             if share else
             '<span style="font-size:11px;background:#eef6ff;color:#2563eb;border-radius:5px;padding:2px 7px;font-weight:700">전용 코드 · %s</span>'
             % ('교원구몬-10' if dup else '웅진씽크빅'))
-    note = ('<div style="font-size:11.5px;margin-top:8px;color:#6b21a8">여러 고객사가 Book 번호만 나눠 쓰는 코드입니다 — 사용 고객사는 '
-            '<b>이 Book 에 서비스 티켓을 받은 고객사</b>로 표시됩니다.</div>' if share else
+    note = ('<div style="font-size:11.5px;margin-top:8px;color:#6b21a8">여러 고객사가 Book 번호만 나눠 쓰는 코드입니다 — '
+            '<b>사용 고객사</b>를 미리 고르면 casterN 에서 들어올 때 그 고객사로 이어집니다.</div>' if share else   # `PC-392`
             '<div style="font-size:11.5px;margin-top:8px;color:#6b7280">이 S/O는 %s 전용입니다. 별도 고객사 입력이 필요 없습니다.</div>'
             % ('교원구몬-10' if dup else '웅진씽크빅'))
     lab = '할당된 S / O (수정 불가)' if mode in ('dup', 'edit') else '할당된 S / O (선택)'
@@ -306,14 +325,15 @@ def info(empty=False, mod_date=True, title='범블비 잉글리시 전집 1권')
 
 CASTER_TIP = ('casterN 에서 ncp2 를 내보내면 그때 지정한 파일명이 <b>ncp2 파일명</b>으로 채워집니다(목록의 NCP2명). '
               '연동 전에는 <b>직접 등록</b>할 수 있습니다. 직접 넣은 칸에는 「직접」이 붙고, casterN 에서 값이 들어오면 '
-              '<b>자동 값으로 바뀝니다</b>. 같은 코드 · 같은 ncp2 파일명으로 다시 들어오면 이 교재가 최신 값으로 바뀝니다.')
+              '<b>자동 값으로 바뀝니다</b>. <b>편집 유형</b>은 상태값이라 직접 고르지 않습니다 — 연동 전에는 「미연동」입니다. '
+              '같은 코드 · 같은 ncp2 파일명으로 다시 들어오면 이 교재가 최신 값으로 바뀝니다.')   # `PC-393`
 
 # casterN 연동 5칸 — 한 줄(2 · 1 · 1 · 1 · 1칸) `PC-369` (프로젝트명 (.nproj) 입력란 삭제 — 받은 값은 데이터에 남는다)
 #   (키, 항목명, 칸 수, 칸 아래 설명)
 CN_FIELDS = (('f', 'ncp2 파일명', 2, 'ncp2 <b>내보내기 때 지정한 파일명</b> · 목록의 NCP2명'),
              ('bytes', 'ncp2 파일 크기 (byte)', 1, '저장 · 수정 때마다 갱신'),
              ('nmod', 'ncp2 최종수정 (완료 필수)', 1, '<b>완료 처리의 선행 조건</b>'),
-             ('src', '편집 유형', 1, '유입 경로'),
+             ('src', '편집 유형', 1, '유입 경로 · <b>상태값</b>(직접 고르지 않음) <code>PC-393</code>'),
              ('d', '최초 등록일', 1, '첫 생성 요청 · 옛 발급일자'))
 CN_VALS = {'f': 'BUMBLEBEE_ENG_01', 'bytes': '109,316,656', 'nmod': '2019-08-16',
            'src': 'casterN 마스터 계정', 'd': '2019-04-11'}
@@ -334,9 +354,11 @@ def caster(empty=False, mod_date=True, tip=False, proj='BUMBLEBEE_ENG_01', tabs=
         st = ('border-color:#fcd34d;background:#fffdf5;' if man else 'background:#fff;') + \
              ('' if key == 'src' else 'font-family:ui-monospace,monospace;')
         if key == 'src':
-            return ('<div class="inp%s" style="%sdisplay:flex;align-items:center;justify-content:space-between">'
-                    '%s<span style="color:#9ca3af;font-size:10px">▾</span></div>'
-                    % ('' if x else ' ph', st, x or '미연동'))
+            # 편집 유형 = 상태값 태그 — 미연동 · casterN 마스터 계정 · Resource Studio · 직접 고르지 않는다 `PC-393`
+            tag = ('<span style="font-size:11px;border-radius:5px;padding:2px 7px;font-weight:700;%s">%s</span>'
+                   % ('background:#ecfeff;color:#0e7490' if x == 'Resource Studio' else
+                      'background:#eef6ff;color:#1d4ed8' if x else 'background:#f3f4f6;color:#6b7280', x or '미연동'))
+            return '<div class="inp ro" style="background:#f9fafb;display:flex;align-items:center">%s</div>' % tag
         return '<div class="inp%s" style="%s">%s</div>' % ('' if x else ' ph', st, x or '미연동')
     bubble = ''
     if tip:
@@ -362,7 +384,7 @@ def caster(empty=False, mod_date=True, tip=False, proj='BUMBLEBEE_ENG_01', tabs=
                                '<span style="color:#16a34a;margin-left:4px">✓</span>' if done else '')
                             for i, (lab, o, done) in enumerate(tabs)))
     cells = ''.join('<div style="grid-column:span %d">%s</div>'
-                    % (span, field(lab + (' · 직접' if key in manual else ''), box(key), False, None, hint))
+                    % (span, field(lab + (' · 직접' if key in manual and key != 'src' else ''), box(key), False, None, hint))
                     for key, lab, span, hint in CN_FIELDS)
     return ('<div class="card">%s<div class="bd">%s'
             '<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px">%s</div>'
@@ -548,9 +570,9 @@ def extra(hi=None, empty_memo=False):
 
 
 def content(mode='edit', st='진행중', locked=False, need_date=False, released=False,
-            share=False, sub_err=False, empty=False, pen='소리펜', badge='fixed',
+            share=False, sub_open=False, empty=False, pen='소리펜', badge='fixed',
             discount=True, mod_date=True, hi=None, toast='', tip=False, ext=None,
-            cn=None, sub=None, need_codes=None):
+            cn=None, sub=None, need_codes=None, book_open=False):
     # ext — 그룹 기본 코드 교재 예시(Common-21 S3/O21/B265) `PC-359` `PC-366`
     #   {'picked': 고른 확장 코드, 'open': 확장 셀렉트 펼침, 'taken': 사용 중이 된 코드, 'so_open': 할당된 S/O 셀렉트 펼침}
     # cn  — casterN 연동 {'manual': 직접 넣은 칸, 'vals': 칸 값, 'done': {Owner: 최종수정 있음}} `PC-361`
@@ -570,7 +592,7 @@ def content(mode='edit', st='진행중', locked=False, need_date=False, released
         cmp = 4 * (1 + len(picked))   # `PC-367`
         cust = ('Common-21', '21', 'PDS2')
     else:
-        cd, inf = coord(mode, share, sub_err), info(empty, mod_date)
+        cd, inf = coord(mode, share, sub_open, book_open), info(empty, mod_date)
         cst = caster(empty, mod_date, tip, manual=cn.get('manual', ()), vals=cn.get('vals'))
         cust = ('교원구몬-10', '10', 'PDS2') if mode == 'dup' else ('웅진씽크빅', '17', 'PDS2')
     subh = ('<div style="font-size:18px;font-weight:700;color:#7e22ce" title="하위 고객사 — %s 코드를 쓰는 %s">'
@@ -624,7 +646,7 @@ def build():
         '여기서 입력한 <b>페이지 수와 심볼·기능 수량이 곧 청구액</b>이 되므로, '
         '편집팀 작업 기록이자 정산 입력 화면이다. 대상 단위 = 교재(책) 1권 = S/O/B 좌표 1개.',
         frame('PRJ-03', '교재(책) 추가',
-              content(mode='new', empty=True, badge='new', discount=False, mod_date=False),
+              content(mode='new', empty=True, badge='new', discount=False, mod_date=False, book_open=True),
               height=2260),
         [('진행 상태', '선택', '진행중 / 완료 / 보류', '기본값 <b>진행중</b>'),
          ('타입 = 소리펜', '선택', '<b>소리펜 심볼 입력 활성</b> · 필기펜 심볼 입력 <b>잠김</b>',
@@ -638,6 +660,11 @@ def build():
           '한 번에 <b>100개</b>만 그리고 <b>[＋ 100개 더 보기]</b> 로 100씩 늘린다 <code>PC-046</code>. '
           '더 보기를 눌러도 <b>셀렉트가 열린 채</b> 아래로 이어진다 <code>PC-057</code>, '
           '입력칸에 번호를 <b>바로 쳐서</b> 찾을 수도 있다 <code>PC-054</code>'),
+         ('Book [사용중]', '선택', '같은 코드에 작업 하나 더',
+          '<b>같은 고객사가 이미 쓴 Book</b> 은 빼지 않고 <b>B{n} [사용중]</b> 으로 번호 순에 섞어 보인다 <code>PC-394</code> — '
+          '같은 코드 종류만 · 공용 코드는 같은 사용 고객사(비었으면 상위 고객사)가 쓴 Book 만 · '
+          '더 보기가 남았으면 지금 보이는 마지막 번호까지 · 칸 제목에 <b>사용중 {n}</b> · '
+          '골라서 저장하면 같은 코드에 작업(ncp2)이 하나 더 생긴다(목록 <b>작업 n/N</b> <code>PC-110</code>)'),
          ('코드 종류', '선택', '—',
           '<b>Book 다음</b>에 배치 <code>PC-054</code> · PDS2 · PDS3 · PDS4 · OID <code>PC-052</code>'),
          ('[초기화] · [＋ 교재(책) 추가]', '—', '<b>숨김</b>',
@@ -647,7 +674,7 @@ def build():
          ('심볼·기능 수량', '입력', '편집·기능비 계산', '각 항목 <b>수량 × 단가</b>'),
          ('[추가]', '클릭', '<code>PRJ-03</code> 갱신', '상단 알림 <b>추가됨</b>'),
          ('저장(자동)', '기록', '<code>LOG-01</code>', '등록 = <b>교재 추가</b>'),
-         ('저장(자동, 공유 코드)', '반영', '<code>SOB-01</code>', '지도에 사용 고객사·편집 상태 반영'),
+         ('저장(자동, 공유 코드)', '반영', '<code>SOB-01</code>', '사용 고객사를 고른 교재면 지도에 사용 고객사·편집 상태 반영 <code>PC-392</code>'),
          ('사용 가능한 Book이 없을 때', '이동', '<code>SOB-01</code> → <code>SOB-02</code>', '코드 추가 할당'),
          ('[목록]', '클릭', '<code>PRJ-03</code>', '교재 목록으로 · 입력값은 저장되지 않는다')]))
 
@@ -662,7 +689,7 @@ def build():
          ('casterN 연동', '—', '<b>자동 우선 · 직접 등록</b>',
           '<b>ncp2 파일명 · ncp2 파일 크기 (byte) · ncp2 최종수정 (완료 필수) · 편집 유형 · 최초 등록일</b> 5칸 한 줄 '
           '<code>PC-369</code> — casterN 저장 · 수정 때마다 최신 값으로 채워지고, 연동 전에는 직접 등록할 수 있다(S19) '
-          '<code>PC-361</code>. 값이 없으면 <b>미연동</b> <code>PC-282</code>'),
+          '<code>PC-361</code>(편집 유형은 상태값 <code>PC-393</code>). 값이 없으면 <b>미연동</b> <code>PC-282</code>'),
          ('프로젝트명 (.nproj)', '—', '<b>삭제</b>',
           '입력란을 두지 않는다 <code>PC-369</code> — casterN 에서 들어온 .nproj 파일명은 데이터에 남는다'),
          ('casterN 연동 ⓘ', '클릭', '말풍선(5초)', CASTER_TIP),
@@ -725,20 +752,22 @@ def build():
          ('[완료]', '클릭', '재완료', 'ncp2 최종수정 날짜가 있으면 가능')]))
 
     boards.append((
-        'S6', '공유 코드 · 사용 고객사 = 서비스 티켓의 고객사', '분기',
-        '<code>P-12</code> — 공유(커먼) 코드 Owner의 교재는 <b>사용 고객사 (서비스 티켓)</b> 칸이 붙는다. '
-        '<b>고르지 않는다</b> — 이 교재의 S/O/B(코드 타입 포함)를 덮는 <b>서비스 티켓의 고객사명</b>이 상태값으로 뜬다 '
-        '<code>PC-289</code>. 코드 타입은 티켓 PDS2 = 교재 PDS2, 티켓 PDS3 = 교재 PDS3 · PDS4 (OID 는 서비스 티켓이 없다). '
-        '서비스 티켓끼리는 겹칠 수 없어(상위 · 하위 포함 <code>PC-291</code>) 한 장만 잡히고, 그 고객사가 교재 <b>소유 고객사</b>다. '
-        '옛 「사용 고객사를 입력하세요」 저장 차단은 없앴다.',
+        'S6', '공유 코드 · 사용 고객사 (하위 고객사) 고르기', '분기',
+        '<code>P-12</code> — 공유(커먼) 코드 교재는 <b>사용 고객사 (하위 고객사)</b> 셀렉트가 붙는다 <code>PC-392</code>. '
+        '교재를 <b>casterN 작업 전에 먼저 등록</b>하고 사용 고객사를 고르면, casterN 에서 같은 S/O/B 로 저장할 때 이 교재에 붙어 '
+        '하위 고객사가 그대로 이어진다. 첫 항목 <b>상위 고객사 ({고객사})</b> 는 비운 것과 같다(상위 고객사 소유 · 필수 아님). '
+        '서비스 티켓과는 연결하지 않는다 — 옛 「서비스 티켓의 고객사(자동)」 · 「⚠ 티켓 필요」 · 「티켓 없음」 은 없앴다 '
+        '<code>PC-289</code> <code>PC-290</code>.',
         frame('PRJ-03', '교재(책) 편집 수정',
-              content(share=True), height=2160),
-        [('사용 고객사 (서비스 티켓)', '표시', '—', '티켓의 고객사명 · 보라 배지 · 고칠 수 없다'),
-         ('만료 · 대기 티켓', '표시', '—', '이름 뒤에 <b>만료</b> / <b>대기</b>'),
-         ('티켓 없음 · 등록된 이름 있음', '표시', '—', '그 이름을 흐린 점선 태그로 + <b>⚠ 티켓 필요</b> <code>PC-290</code>'),
-         ('티켓 없음 · 이름도 없음', '표시', '—', '<b>티켓 없음</b>(회색)'),
-         ('고객사명', 'hover', '툴팁', '<b>서비스 티켓 #{번호} · {코드 범위} · {사용기간}</b>'),
-         ('저장 후', '반영', '<code>SOB-01</code>', '지도에 사용 고객사(티켓의 고객사)·편집 상태 반영')]))
+              content(share=True, sub_open=True), height=2160),
+        [('사용 고객사 (하위 고객사)', '선택', '—', '공용(공유) 코드 교재만 · 첫 항목 <b>상위 고객사 ({고객사})</b> · '
+          '다음은 <b>고객사 관리에서 그 공통코드의 하위 고객사로 지정한 고객사</b>(<code>MEM-02</code>) <code>PC-392</code>'),
+         ('고른 이름이 후보에 없음', '표시', '—', '교재에 이미 고른 이름이면 후보 끝에 함께 나온다'),
+         ('공용 코드가 아닌 교재', '표시', '—', '옛 사용 고객사 값이 있으면 <b>사용 고객사</b> 칸에 이름만 보인다(고를 수 없음)'),
+         ('안내 줄', '표시', '—', '<b>여러 고객사가 Book 번호만 나눠 쓰는 코드입니다 — 사용 고객사를 미리 고르면 casterN 에서 들어올 때 그 고객사로 이어집니다.</b>'),
+         ('미리 등록하지 않은 공용 코드 Book', 'casterN 저장', '<b>등록 실패</b>', 'casterN 알림창 <b>NcodeCenter 에 교재를 등록하지 못했습니다. '
+          'S{s}/O{o}/B{b} 는 공용 코드라 NcodeCenter 편집 프로젝트에서 교재를 먼저 등록해야 합니다. 교재를 등록한 뒤 다시 저장하세요.</b> <code>PC-392</code>'),
+         ('저장 후', '반영', '<code>SOB-01</code>', '사용 고객사를 고른 교재면 지도에 사용 고객사·편집 상태 반영')]))
 
     boards.append((
         'S7', '단가 고정 · 현재 단가로 갱신', '분기',
@@ -814,8 +843,8 @@ def build():
         '만들 때 쓴다 <code>PC-110</code> — 학생용 · 교사용 · 필기펜처럼. '
         '<b>코드 좌표 3칸(할당된 S/O · Book · 코드 종류)이 모두 수정 불가</b>이고, '
         '교재명만 원본에서 물려받은 채 <b>기본 정보 · 심볼 입력 · 산출물은 빈 값</b>으로 열린다. '
-        '일반 <b>[＋ 교재(책) 추가]</b> 의 Book 목록에는 <b>이미 쓴 Book 이 나오지 않으므로</b>(S1) '
-        '같은 S/O/B 교재는 이 화면으로만 만들어진다.',
+        '일반 <b>[＋ 교재(책) 추가]</b> 의 Book 목록에도 같은 고객사가 쓴 Book 이 <b>[사용중]</b> 으로 나와(S1 <code>PC-394</code>) '
+        '같은 코드 작업을 거기서도 만들 수 있다 — [복제]는 원본 교재명 · 사용 고객사를 물려받는 지름길이다.',
         frame('PRJ-03', '교재(책) 복제 추가',
               content(mode='dup', empty=True, badge='new', discount=False, mod_date=False),
               height=2260),
@@ -824,7 +853,7 @@ def build():
           'casterN 연동 항목은 새 작업으로 채워집니다</b> <code>PC-282</code>'),
          ('할당된 S / O · Book · 코드 종류', '—', '<b>수정 불가</b>',
           '복제 원본의 코드 — 세 칸 모두 회색 고정 <code>PC-112</code>'),
-         ('교재명', '표시', '—', '원본에서 물려받는다(고칠 수 있다) · 사용 고객사는 같은 코드라 같은 티켓으로 표시 <code>PC-289</code>'),
+         ('교재명 · 사용 고객사', '표시', '—', '원본에서 물려받는다(교재명은 고칠 수 있다) · 사용 고객사 = 원본 교재에서 고른 하위 고객사 <code>PC-392</code>'),
          ('casterN 연동', '—', '<b>미연동</b>',
           'ncp2 · 편집 유형 · 최초 등록일은 비어 있고 casterN 에서 새 작업을 저장하면 채워진다 <code>PC-282</code>'),
          ('심볼 입력 · 산출물', '—', '<b>초기화</b>', '원본 값을 가져오지 않는다'),
@@ -834,21 +863,23 @@ def build():
          ('[목록]', '클릭', '<code>PRJ-03</code>', '입력값은 저장되지 않는다')]))
 
     boards.append((
-        'S12', '같은 코드 중복', '오류',
-        '<code>PC-112</code> — 일반 등록에서 <b>같은 S/O/B</b> 교재가 이미 있으면 막고 <b>[복제]</b> 를 안내한다. '
-        '<b>ncp2 파일명 중복 차단은 폐지</b> <code>PC-282</code> — 파일명은 casterN 이 채우는 값이라'
-        '(직접 등록 <code>PC-361</code> 도 같다) 옛 장부의 같은 이름이 저장을 막지 않도록 검사하지 않는다.',
+        'S12', '다른 교재가 쓴 Book', '오류',
+        '<code>PC-394</code> — 일반 등록에서 같은 S/O/B 에 <b>다른 코드 종류</b> 또는 <b>다른 사용 고객사</b>의 교재가 있으면 막는다. '
+        '같은 고객사가 쓴 Book 은 <b>[사용중]</b> 으로 골라 저장할 수 있다(S1) — 옛 「같은 S/O/B 는 [복제]로만」 차단 <code>PC-112</code> 은 같은 고객사에는 쓰지 않는다. '
+        '<b>같은 S/O/B 안에서 ncp2 파일명이 같은 교재</b>도 막는다 <code>PC-395</code> — 같은 코드의 작업은 파일명으로 구분하기 때문이다'
+        '(casterN 갱신 기준 <code>PC-284</code>). 다른 코드끼리 같은 파일명은 막지 않는다 <code>PC-282</code>.',
         frame('PRJ-03', '교재(책) 추가',
               content(mode='new', empty=True, badge='new', discount=False, mod_date=False),
               overlay=ovl('저장할 수 없습니다',
-                          'S3/O17/B431 에는 이미 교재가 있습니다. '
-                          '같은 코드에 작업물을 더 만들려면 목록의 [복제]를 쓰세요.'),
+                          'S3/O17/B431 에는 이미 다른 코드 종류의 교재가 있습니다. 다른 Book 을 고르세요.'),
               height=2260),
-        [('같은 S/O/B (일반 등록)', '[추가]', '<b>차단</b>',
-          '<b>S{s}/O{o}/B{b} 에는 이미 교재가 있습니다. 같은 코드에 작업물을 더 만들려면 '
-          '목록의 [복제]를 쓰세요.</b>'),
-         ('ncp2 파일명 중복', '—', '<b>검사 안 함</b>',
-          '폐지 <code>PC-282</code> — 중복은 casterN · 서버 매칭에서 다룬다'),
+        [('같은 S/O/B · 다른 코드 종류 / 다른 사용 고객사', '[추가]', '<b>차단</b>',
+          '<b>S{s}/O{o}/B{b} 에는 이미 다른 {코드 종류 / 사용 고객사}의 교재가 있습니다. 다른 Book 을 고르세요.</b> — 겹친 쪽 하나만 나온다'),
+         ('같은 S/O/B · 같은 고객사', '[추가]', '<b>저장됨</b>', '같은 코드에 작업이 하나 더 생긴다 <code>PC-394</code> <code>PC-110</code>'),
+         ('같은 S/O/B · 같은 ncp2 파일명', '[추가] · [저장]', '<b>차단</b>',
+          '<b>S{s}/O{o}/B{b} 에 ncp2 파일명이 같은 교재가 이미 있습니다 — 「{교재명}」 · {ncp2 파일명}. 같은 코드의 작업은 ncp2 파일명으로 구분하므로 다른 파일명을 넣으세요.</b> '
+          '— 공백 · 대소문자 · 「.ncp2」 무시 · 새 교재이거나 파일명을 바꿀 때만 본다 <code>PC-395</code>'),
+         ('다른 S/O/B · 같은 ncp2 파일명', '—', '저장됨', '막지 않는다 — 옛 장부에 같은 이름 110종 <code>PC-282</code>'),
          ('[확인]', '클릭', '폼 복귀', '입력값은 그대로 남는다')]))
 
     # ── 확장 언어 그룹 기본 코드 교재 `PC-359` `PC-366` `PC-367` (옛 S13~S15 슬롯 칸 · 체크 목록 `PC-327` 을 다시 그림)
@@ -986,7 +1017,8 @@ def build():
     boards.append((
         'S19', 'casterN 연동 — 직접 등록 · 자동 우선', '변형',
         '<code>PC-361</code> <code>PC-369</code> — casterN 연동 5칸(ncp2 파일명 · ncp2 파일 크기 (byte) · ncp2 최종수정 (완료 필수) · '
-        '편집 유형 · 최초 등록일, 한 줄)은 자동으로 채워지지만 연동 전에는 <b>직접 등록</b>할 수 있다. 직접 넣은 칸은 항목명 뒤 '
+        '편집 유형 · 최초 등록일, 한 줄)은 자동으로 채워지지만 연동 전에는 <b>편집 유형을 뺀 4칸</b>을 <b>직접 등록</b>할 수 있다'
+        '(편집 유형은 상태값 <code>PC-393</code>). 직접 넣은 칸은 항목명 뒤 '
         '<b>· 직접</b> 이 붙는다. casterN 에서 그 칸 값이 들어오면 <b>자동 값이 우선</b>해 덮어쓰고 「직접」을 지운다 — '
         '들어오지 않은 칸은 직접 값이 남는다. 옛 <b>프로젝트명 (.nproj)</b> 입력란은 없앴다(받은 값은 데이터에 남는다).',
         frame('PRJ-03', '교재(책) 편집 수정',
@@ -995,14 +1027,15 @@ def build():
                                              'src': None, 'd': None}}),
               height=2260),
         [('입력', '직접 입력', '「· 직접」',
-          'ncp2 파일명(글자) · 파일 크기(숫자) · 최종수정 · 최초 등록일(날짜) · 편집 유형(셀렉트 '
-          '<b>미연동 / casterN 마스터 계정 / Resource Studio</b>) · 비어 있으면 자리표시 <b>미연동</b>'),
+          'ncp2 파일명(글자) · 파일 크기(숫자) · 최종수정 · 최초 등록일(날짜) 4칸 · 비어 있으면 자리표시 <b>미연동</b>'),
+         ('편집 유형', '—', '<b>상태값</b>', '<b>미연동 · casterN 마스터 계정 · Resource Studio</b> 태그 — 연동만 채우고 직접 고르지 않는다 '
+          '(처음 만들어질 때 정해지고 이후 유지 <code>PC-284</code>) · 연동 전 <b>미연동</b> <code>PC-393</code>'),
          ('casterN 자동 값 들어옴', '자동', '<b>자동이 우선</b>', '그 칸을 덮어쓰고 「직접」 표시를 지운다 · 안 들어온 칸은 직접 값 유지'),
          ('직접 넣은 ncp2 최종수정', '—', '완료 가능', '완료 조건을 채운다 · 완료되면 다른 칸처럼 잠긴다'),
          ('코드별 탭', '—', '탭마다', '그룹 기본 코드 교재는 탭(기본 · 확장 k)마다 따로 직접 등록 — 같은 규칙 (S13)'),
          ('프로젝트명 (.nproj)', '—', '<b>삭제</b>',
           '입력란을 두지 않는다 <code>PC-369</code> — casterN 에서 들어온 .nproj 파일명은 데이터에 남는다 · 목록의 NCP2명 = ncp2 파일명'),
-         ('ncp2 파일명 중복', '—', '검사 안 함', '직접 등록도 같다 <code>PC-282</code> (S12)'),
+         ('ncp2 파일명 중복', '—', '같은 코드 안에서만 차단', '같은 S/O/B 에 같은 파일명이면 저장을 막는다 <code>PC-395</code> · 다른 코드끼리는 허용 (S12)'),
          ('ⓘ', '클릭', '말풍선', CASTER_TIP)]))
 
     intro = ('교재(책) 1권의 <b>편집 내역과 정산 근거를 입력</b>하는 화면. '

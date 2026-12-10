@@ -14,12 +14,11 @@ import { rateOf, settle, BASE_RATE, won } from "@/lib/pricing";
 import { Sc } from "./sobp";
 import { WS_CARD, WS_HEAD_BTN, WsCoHead, WsCoGroup, WsCoItem, WsFillScroll } from "./KeyWorkspaceUI";
 import { allEditBooks, ownerOfBook } from "@/lib/bookOwnership";
-import { allServiceTickets, hydrateServiceTickets, useServiceTickets } from "@/lib/serviceTicketStore";
 import { COMMON_CODES, hydrateCommonCodes, isCommonCodeCompany, useCommonCodes, withOwner } from "@/lib/commonCodes";
 import { hydrateMembers, membersOf, useCommonMembers } from "@/lib/commonMembers";
 import { groupOfOwner, hydrateLangGroups, useLangGroups, isLangSlotCompany } from "@/lib/langGroups";
 
-type Sub = { name: string; books: number; need: number };   // 하위 고객사 · 교재 수 · 그중 티켓 필요 수
+type Sub = { name: string; books: number };   // 하위 고객사 · 교재 수
 
 type Cust = {
   customer: string; owner: string; owners?: number[]; codeKinds: string[];
@@ -54,29 +53,27 @@ export default function EditingProjectsView() {
   const st = useStore(); // 고객사 관리에 등록된 고객사/프로젝트
   const [sub, setSub] = useState("");                     // 고른 하위 고객사 — 상위 고객사 교재를 그 사용 고객사로 거른다 `PC-293`
   const [mounted, setMounted] = useState(false);          // 티켓 · 교재 저장분은 브라우저에만 있다 — 마운트 뒤에 계산(하이드레이션 불일치 방지)
-  const tv = useServiceTickets();
   const cmv = useCommonMembers();   // 하위 등록 변경 시 하위 목록 갱신 `PC-365`
   const ccv = useCommonCodes();     // 공통코드 지정 변경 시
 
-  useEffect(() => { setCustom(loadCustomCustomers()); hydrateServiceTickets(); hydrateCommonCodes(); hydrateMembers(); setMounted(true); }, []);
+  useEffect(() => { setCustom(loadCustomCustomers()); hydrateCommonCodes(); hydrateMembers(); setMounted(true); }, []);
 
   // 상위 고객사(공용 코드 보유) → 하위 고객사별 교재 수 `PC-293`
-  //   하위 = 그 Book 에 서비스 티켓을 받은 고객사(소유 `PC-291`) · 티켓이 없으면 등록된 사용 고객사(티켓 필요 `PC-290`)
+  //   하위 = 교재에 등록한 사용 고객사(소유 `PC-392` — 서비스 티켓과는 연결하지 않는다)
   //   사용 고객사가 없거나 상위 자신이면 상위 소유라 하위로 세지 않는다
   const subsOf = useMemo(() => {
     const m = new Map<string, Sub[]>();
     if (!mounted) return m;
-    const ts = allServiceTickets();
     const acc = new Map<string, Map<string, Sub>>();
     for (const bk of allEditBooks()) {
       if (!isCommonCodeCompany(bk.cust)) continue;
       if (pds !== "ALL" && codeKind(bk.k, bk.s) !== pds) continue;
-      const o = ownerOfBook(bk, ts);
-      const name = o.by === "ticket" ? o.name : bk.cu;
+      const o = ownerOfBook(bk);
+      const name = o.by === "book" ? o.name : "";
       if (!name || name === bk.cust) continue;
       const g = acc.get(bk.cust) ?? new Map<string, Sub>();
-      const x = g.get(name) ?? { name, books: 0, need: 0 };
-      x.books++; if (o.by !== "ticket" && codeKind(bk.k, bk.s) !== "OID") x.need++;   // OID 는 서비스 티켓 대상이 아니다
+      const x = g.get(name) ?? { name, books: 0 };
+      x.books++;
       g.set(name, x); acc.set(bk.cust, g);
     }
     // 고객사 관리 ▸ 공통코드 사용 고객사(하위 등록)도 하위로 넣는다 — 교재가 아직 없어도 0권으로 보인다 `PC-365`
@@ -90,13 +87,13 @@ export default function EditingProjectsView() {
       for (const mb of membersOf(cc.k, cc.s, cc.o)) {
         if (nz(mb.name) === nz(cc.company) || have.has(nz(mb.name))) continue;
         have.add(nz(mb.name));
-        g.set(mb.name, { name: mb.name, books: 0, need: 0 });
+        g.set(mb.name, { name: mb.name, books: 0 });
       }
       if (g.size) acc.set(cc.company, g);
     }
     acc.forEach((g, cust) => m.set(cust, [...g.values()].sort((a, b) => a.name.localeCompare(b.name, "ko"))));
     return m;
-  }, [mounted, tv, pds, cmv, ccv]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mounted, pds, cmv, ccv]);   // eslint-disable-line react-hooks/exhaustive-deps
   const isParent = (name: string) => isCommonCodeCompany(name);
   const subCount = useMemo(() => [...subsOf.values()].reduce((a, s) => a + s.length, 0), [subsOf]);
 
@@ -292,7 +289,7 @@ export default function EditingProjectsView() {
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
         {/* 좌: 고객사 목록 — 고객사 관리 · App Key 관리와 같은 줄 목록(카드 아님) `PC-294`
             상위 고객사 줄의 ▶ 로 하위 고객사를 접고 편다 · 하위는 세로 안내선 안 · 오른쪽 배지 = 교재(권) 수
-            둘째 줄 = 코드 종류 · 하위 고객사 줄 = 이름 · ⚠ 서비스 티켓 없는 교재 수 · 권수.
+            둘째 줄 = 코드 종류 · 하위 고객사 줄 = 이름 · 권수.
             심볼 수는 목록에 두지 않는다 — 고객사 · 하위 고객사를 고르면 오른쪽 편집량 집계에 그 범위로 나온다 */}
         <div style={{ width: 270, flexShrink: 0 }}>
           <div style={WS_CARD}>
@@ -336,9 +333,8 @@ export default function EditingProjectsView() {
                         )}>
                         {subs.map((x) => (
                           <WsCoItem key={x.name} label={x.name} n={x.books} on={id === sel && sub === x.name} sub
-                            title={x.need ? `${x.name} — 교재 ${x.books}권 중 ${x.need}권은 서비스 티켓이 없습니다` : `${x.name} — 교재 ${x.books}권`}
-                            onClick={() => { setSel(id); setSub(x.name); }}
-                            tags={x.need > 0 ? <span style={{ fontSize: 10, color: "#d97706", fontWeight: 700, whiteSpace: "nowrap" }}>⚠ {x.need}</span> : undefined} />
+                            title={`${x.name} — 교재 ${x.books}권`}
+                            onClick={() => { setSel(id); setSub(x.name); }} />
                         ))}
                       </WsCoGroup>
                       {/* [삭제]는 줄 버튼 밖의 따로 된 버튼 — 버튼 안에 버튼을 두지 않는다 `PC-277` */}

@@ -6,8 +6,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { S, Field, AutoTextarea } from "./ui";
 import { InfoTip } from "./KeyWorkspaceUI";
 import { langGroupOf, groupOfOwner, extLangText, ownerSlots, type ExtSlot } from "@/lib/langGroups";
-import { CN_FIELDS, CN_SOURCES, setManual, type CnKey } from "@/lib/casterLink";
-import { allEditBooks, alignLegacyServiceTickets } from "@/lib/bookOwnership";
+import { CN_FIELDS, CN_SOURCES, CN_SRC_NONE, setManual, type CnKey } from "@/lib/casterLink";
+import { allEditBooks, purgeAutoServiceTickets } from "@/lib/bookOwnership";
 import { codeKind, codeTypeRangeErr, kindMeta, type CodeKind } from "@/lib/codeKind";
 import { SobpChips, Sc } from "./sobp";
 import type { WorkKind } from "@/lib/customerData";
@@ -16,8 +16,8 @@ import { useStore } from "@/lib/store";
 import { assignedSOFor, editableBookNumbers, projectBooks, sameBookSpace, sharedInfo } from "@/lib/codeUsage";
 import { penModelsByType } from "@/lib/penModels";
 import { hydrateShared, useSharedOwners, COMMON_LABEL, commonRangesText } from "@/lib/sharedOwners";
-import { hydrateMembers, useCommonMembers } from "@/lib/commonMembers";
-import { allServiceTickets, hydrateServiceTickets, useServiceTickets, ticketState, serviceTicketText, type ServiceTicket } from "@/lib/serviceTicketStore";
+import { hydrateMembers, membersOf, useCommonMembers } from "@/lib/commonMembers";
+import { commonCodeOf } from "@/lib/commonCodes";
 import { setBookOverride } from "@/lib/editOverrides";
 import { logActivity } from "@/lib/activityStore";
 import { EDIT_CUSTOMERS } from "@/lib/editingData";
@@ -114,9 +114,13 @@ const BOOK_STEP = 100;   // Book 번호 노출 단위 `PC-046`
 
 // Book 선택기 — 목록을 **닫지 않고** 100개씩 이어 본다 `PC-057`
 //   네이티브 <select> 는 항목을 고르면 닫혀서 [＋더 보기] 를 넣을 수 없다.
-function BookPicker({ value, list, more, step, onPick, onMore }: {
+// 같은 고객사가 이미 쓴 Book 은 「B110 [사용중]」으로 보이고 골라도 된다 — 같은 코드에 작업이 하나 더 생긴다 `PC-394`
+const UsedFlag = () => (
+  <span style={{ ...S.tag, marginLeft: 6, fontSize: 10, padding: "0 5px", background: "#fff7ed", color: "#c2410c", fontWeight: 700, fontFamily: "inherit" }}>사용중</span>
+);
+function BookPicker({ value, list, more, step, onPick, onMore, used }: {
   value: number; list: number[]; more: boolean; step: number;
-  onPick: (b: number) => void; onMore: () => void;
+  onPick: (b: number) => void; onMore: () => void; used?: Set<number>;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -124,6 +128,7 @@ function BookPicker({ value, list, more, step, onPick, onMore }: {
       <button type="button" onClick={() => setOpen((v) => !v)}
         style={{ ...S.input, background: "#fff", textAlign: "left", cursor: "pointer", display: "flex", alignItems: "center" }}>
         <span style={{ fontFamily: "ui-monospace,monospace" }}>B{value}</span>
+        {used?.has(value) && <UsedFlag />}
         <span style={{ flex: 1 }} />
         <span style={{ color: "#9ca3af", fontSize: 10 }}>{open ? "▲" : "▼"}</span>
       </button>
@@ -137,8 +142,9 @@ function BookPicker({ value, list, more, step, onPick, onMore }: {
               <button key={b} type="button" onClick={() => { onPick(b); setOpen(false); }}
                 style={{ display: "block", width: "100%", textAlign: "left", border: 0, cursor: "pointer",
                   padding: "6px 10px", fontSize: 12.5, fontFamily: "ui-monospace,monospace",
-                  background: b === value ? "#eef6ff" : "#fff", color: b === value ? "#2563eb" : "#374151", fontWeight: b === value ? 700 : 400 }}>
-                B{b}
+                  background: b === value ? "#eef6ff" : "#fff", color: b === value ? "#2563eb" : "#374151", fontWeight: b === value ? 700 : 400 }}
+                title={used?.has(b) ? `B${b} — 이 고객사가 이미 쓴 Book 입니다. 고르면 같은 코드에 작업이 하나 더 생깁니다` : undefined}>
+                B{b}{used?.has(b) && <UsedFlag />}
               </button>
             ))}
             {more && (
@@ -389,50 +395,30 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
   const hasSharedRows = rows.some(isSharedRow);
   // 사용 고객사 열 — 공유 코드 고객사뿐 아니라 **교재에 사용 고객사 값이 하나라도 있는 고객사**(예: 네오노트-14-27)에도 보인다 `PC-109`
   //   공유 목록(sharedOwners)에 없는 S/O 라도 편집 대장이 고객사별로 나눠 쓰던 코드면 같은 항목으로 관리한다.
-  // 사용 고객사 — **직접 고르지 않는다**. 이 S/O/B 를 덮는 서비스 티켓의 고객사 이름을 상태값으로 보여 준다 `PC-289`
-  //   코드 타입: 티켓 PDS2 = 교재 PDS2 · 티켓 PDS3 = 교재 PDS3 · PDS4. OID 는 서비스 티켓이 없다.
-  //   서비스 티켓끼리는 겹칠 수 없어(상위 · 하위 포함 `PC-174` `PC-291`) 보통 한 장만 잡힌다. 옛 데이터로 여러 장이면 좁은 범위 → 사용 중 → 최근 발급 순.
-  //   티켓 원장은 브라우저 저장소에 있어, 첫 렌더(서버와 같은 화면)에서는 읽지 않고 저장분을 읽은 뒤(loadedKey)부터 찾는다.
-  useServiceTickets();
-  // 기존 공용 코드 교재의 사용 고객사에 서비스 티켓을 자동 발급(1회) `PC-292` — 이후 사용 고객사는 티켓의 고객사로 진하게 뜬다
-  useEffect(() => { hydrateServiceTickets(); alignLegacyServiceTickets(st.companies); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  const ticketOf = (r: BR): ServiceTicket | undefined => {
-    if (loadedKey === null) return undefined;
-    const ck = codeKind(r.k, r.s);    const pt = ck === "OID" ? null : ck === "PDS2" ? "PDS2" : "PDS3";
-    if (!pt) return undefined;
-    const hits = allServiceTickets().filter((t) => t.pt === pt && t.section === r.s && t.owner === r.o && t.bookStart <= r.b && r.b <= t.bookEnd);
-    return hits.sort((a, b) => (a.bookEnd - a.bookStart) - (b.bookEnd - b.bookStart)
-      || +(ticketState(b) === "사용 중") - +(ticketState(a) === "사용 중") || b.no - a.no)[0];
-  };
-  // 티켓이 없으면 **교재에 등록돼 있던 사용 고객사**를 쓴다(흐리게 + 「티켓 필요」) `PC-290`
-  const cuOf = (r: BR) => ticketOf(r)?.company ?? (r.cu ?? "").trim();
-  const isOid = (r: BR) => codeKind(r.k, r.s) === "OID";
+  // 사용 고객사(하위 고객사) — **교재 등록 때 고른다** `PC-392`
+  //   공용 코드 교재는 고객사 관리에서 그 공통코드의 하위 고객사로 지정한 고객사 중에서 고른다(비우면 상위 고객사 소유).
+  //   casterN 에서 같은 S/O/B 로 들어오면 미리 등록한 이 교재에 붙어 사용 고객사가 그대로 이어진다.
+  //   서비스 티켓과는 연결하지 않는다(`PC-289` `PC-290` 의 「서비스 티켓의 고객사 = 사용 고객사」 폐기).
+  // 예전에 시스템이 자동 발급한 casterN 테스트 티켓을 지운다(1회) `PC-392`
+  useEffect(() => { purgeAutoServiceTickets(); }, []);
+  const cuOf = (r: BR) => (r.cu ?? "").trim();
   const cuMode = hasSharedRows || rows.some((r) => !!cuOf(r));
   const custOpts = uniqS(rows.map(cuOf));
-  // 사용 고객사 상태값 — 이름 태그(만료 · 대기 티켓이면 상태를 덧붙임) · 티켓 없이 등록된 이름은 흐리게 + 티켓 필요 · 둘 다 없으면 「티켓 없음」 `PC-289` `PC-290`
-  const cuBadge = (r: BR) => {
-    const t = ticketOf(r);
-    const reg = (r.cu ?? "").trim();
-    // OID 는 서비스 티켓 대상이 아니다 — 등록된 사용 고객사를 그대로 보이고 「티켓 필요」를 붙이지 않는다
-    if (!t && isOid(r)) return reg
-      ? <span style={{ ...S.tag, background: "#f3f4f6", color: "#4b5563", fontWeight: 600 }} title="OID 는 서비스 티켓 대상이 아닙니다 — 등록된 사용 고객사">{reg}</span>
-      : <span style={{ color: "#9ca3af" }}>-</span>;
-    if (!t && reg) return (
-      <span title={`서비스 티켓이 없습니다. 고객사 관리에서 ${reg} 에 S${r.s}/O${r.o}/B${r.b} 서비스 티켓을 발급하세요.`}
-        style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-        <span style={{ ...S.tag, background: "#f9fafb", color: "#9ca3af", border: "1px dashed #d1d5db", fontWeight: 600 }}>{reg}</span>
-        <span style={{ fontSize: 10.5, color: "#d97706", fontWeight: 700, whiteSpace: "nowrap" }}>⚠ 티켓 필요</span>
-      </span>
-    );
-    if (!t) return <span style={{ color: "#9ca3af" }} title={`S${r.s}/O${r.o}/B${r.b} 를 덮는 서비스 티켓이 없습니다`}>티켓 없음</span>;
-    const st = ticketState(t);
-    return (
-      <span title={`${t.test ? "테스트 티켓" : "서비스 티켓"} #${t.no} · ${serviceTicketText(t)} · ${t.since} ~ ${t.until}`}>
-        <span style={{ ...S.tag, background: "#f3e8ff", color: "#7e22ce", fontWeight: 700 }}>{t.company}</span>
-        {st !== "사용 중" && <span style={{ fontSize: 10.5, color: "#9ca3af", marginLeft: 4 }}>{st}</span>}
-      </span>
-    );
+  // 이 코드의 하위 고객사 후보 — 고객사 관리 ▸ 공통코드 사용 고객사(하위) `PC-392`
+  const subOpts = (r: BR): string[] => {
+    const cc = commonCodeOf(r.k === "O" ? "A" : r.k, r.s, r.o);
+    const names = cc ? membersOf(cc.k, cc.s, cc.o).map((m) => m.name).filter((n) => n !== cc.company) : [];
+    const cur = cuOf(r);
+    return cur && !names.includes(cur) ? [...names, cur] : names;
   };
+  // 사용 고객사 표시 — 고른 이름 태그 · 공용 코드인데 비어 있으면 「상위 소유」 · 그 밖은 「-」
+  const cuBadge = (r: BR) => {
+    const reg = cuOf(r);
+    if (reg) return <span style={{ ...S.tag, background: "#f3e8ff", color: "#7e22ce", fontWeight: 700 }}>{reg}</span>;
+    if (isSharedRow(r)) return <span style={{ color: "#9ca3af" }} title="사용 고객사를 고르지 않아 상위 고객사 소유입니다">상위 소유</span>;
+    return <span style={{ color: "#9ca3af" }}>-</span>;
+  };
+
   // 확장 언어 교재 — 확장 슬롯을 붙인 교재 + 같은 사용 고객사가 슬롯 Book 을 따로 등록해 둔 교재(옛 방식) `PC-344`
   const hasExt = (r: BR) => {
     if ((r.ext ?? []).length) return true;
@@ -450,7 +436,7 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
     .filter(([r]) => (fB == null ? true : r.b === fB))
     .filter(([r]) => (fK ? codeKind(r.k, r.s) === fK : true))
     .filter(([r]) => (fOwnerCust ? r._cust === fOwnerCust : true))
-    .filter(([r]) => (fCu ? (fCu === CU_NONE ? !ticketOf(r) && !isOid(r) : cuOf(r) === fCu) : true))   // (티켓 없음) = 티켓 필요 교재 포함 `PC-109` `PC-289` `PC-290`
+    .filter(([r]) => (fCu ? (fCu === CU_NONE ? !cuOf(r) && isSharedRow(r) : cuOf(r) === fCu) : true))   // (미지정) = 사용 고객사를 고르지 않은 공용 코드 교재 `PC-109` `PC-392`
     .filter(([r]) => (q ? `${r.t ?? ""} ${r.f ?? ""} ${cuOf(r)}`.toLowerCase().includes(q.toLowerCase()) : true));   // 교재명·프로젝트명(ncp2 파일명 포함)·사용고객사 검색 `PC-282`
   // 교재명(가나다) / 최초 등록일(날짜) 정렬 — 값 없는 행은 항상 뒤로
   if (sort.key === "b") {
@@ -509,6 +495,11 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
     const used = new Set(rows.filter((r) => sameBookSpace(r.k, k) && r.s === sec && r.o === own && r.b !== keep).map((r) => r.b));   // 다른 타입이 쓴 Book 도 뺀다 `PC-281`
     return editableBookNumbers(k, sec, own, BOOK_MAX[k]?.[sec] ?? 4096, limit, keep, allocBooks, used);
   };
+  // 같은 고객사가 이미 쓴 Book — 사용 가능 번호에 「[사용중]」으로 함께 보인다 `PC-394`
+  //   같은 코드 종류만(다른 타입이 쓴 Book 은 계속 뺀다 `PC-281`) · 공용 코드는 **같은 사용 고객사**가 쓴 Book 만(비었으면 상위 고객사)
+  const sameCust = (r: BR, cu: string) => !isSharedRow(r) || (r.cu ?? "").trim() === cu.trim();
+  const mineUsedBooks = (k: string, sec: number, own: number, cu: string) =>
+    new Set(rows.filter((r) => r.k === k && r.s === sec && r.o === own && sameCust(r, cu)).map((r) => r.b));
 
   // 교재 편집은 별도 페이지 — 목록에서는 이동만 하고, 편집 상태는 그 페이지에서 만든다.
   const openAdd = () => router.push(bookHref("new"));
@@ -595,7 +586,7 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
       const ctErr = codeTypeRangeErr(rowKind, { section: editing.row.s, owner: editing.row.o, bookStart: editing.row.b, bookEnd: editing.row.b });
       if (ctErr) { alert(ctErr); return; }
     }
-    // 공유 코드의 사용 고객사 필수 검사는 없앴다 — 사용 고객사는 서비스 티켓에서 자동으로 정해진다 `PC-289`
+    // 사용 고객사는 필수가 아니다 — 비우면 상위 고객사 소유 `PC-392`
     // 확장 언어 코드 — 그룹 기본 코드 교재면 **고른** 확장 코드만 붙인다 `PC-366`
     //   고른 코드 중 같은 Book 을 다른 고객사 교재가 쓰는 것이 있으면 막는다 · 기본 코드가 아니면 버린다
     let extRow = editing.row;
@@ -611,20 +602,36 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
       }
       extRow = { ...editing.row, ext };
     }
-    // 같은 코드(S/O/B) 교재는 [복제]로만 만든다 — 일반 추가에서 겹치면 막는다 `PC-112`
-    //   Book 하나는 한 코드 타입만 — 다른 타입(PDS2 · PDS3)이 쓴 Book 도 막는다 `PC-281`
-    if (editing.idx === -1 && editing.dupOf == null && rows.some((r) => sameBookSpace(r.k, editing.row.k) && r.s === editing.row.s && r.o === editing.row.o && r.b === editing.row.b)) {
-      alert(`S${editing.row.s}/O${editing.row.o}/B${editing.row.b} 에는 이미 교재가 있습니다. 같은 코드에 작업물을 더 만들려면 목록의 [복제]를 쓰세요.`); return;
+    // 같은 고객사가 쓴 Book([사용중])은 일반 추가로도 고를 수 있다 — 같은 코드에 작업이 하나 더 생긴다 `PC-394` (옛: [복제]로만 `PC-112`)
+    //   Book 하나는 한 코드 타입만 — 다른 타입(PDS2 · PDS3)이 쓴 Book 은 막는다 `PC-281` · 공용 코드에서 다른 사용 고객사가 쓴 Book 도 막는다
+    if (editing.idx === -1 && editing.dupOf == null) {
+      const clash = rows.find((r) => sameBookSpace(r.k, editing.row.k) && r.s === editing.row.s && r.o === editing.row.o && r.b === editing.row.b
+        && (r.k !== editing.row.k || !sameCust(r, editing.row.cu ?? "")));
+      if (clash) { alert(`S${editing.row.s}/O${editing.row.o}/B${editing.row.b} 에는 이미 다른 ${clash.k !== editing.row.k ? "코드 종류" : "사용 고객사"}의 교재가 있습니다. 다른 Book 을 고르세요.`); return; }
     }
-    // ncp2 파일명 중복 검사는 저장에서 하지 않는다 — 파일명은 casterN 내보내기에서 자동으로 들어오고 이 화면에서 고칠 수 없다 `PC-282`
-    //   (옛 장부에 같은 파일명이 이미 110종 있어, 여기서 막으면 그 교재는 저장할 길이 없다. 중복은 casterN · 서버 매칭에서 다룬다)
+    // 같은 코드(S/O/B) + 같은 ncp2 파일명 교재는 둘일 수 없다 — casterN 에서 그 파일명으로 들어오면 갱신할 교재를 정할 수 없다 `PC-395` `PC-284`
+    //   다른 코드끼리 파일명이 같은 것은 막지 않는다(옛 장부에 110종 · `PC-282`) · 공백 · 대소문자 · 「.ncp2」 는 무시
+    //   새 교재이거나 파일명을 바꿀 때만 본다 — 옛 데이터에 이미 겹친 교재(Common-21 B900)도 다른 값은 고쳐 저장할 수 있게
+    {
+      const nzF = (f?: string) => (f ?? "").replace(/\s+/g, "").toLowerCase().replace(/\.ncp2$/, "");
+      const fN = nzF(editing.row.f);
+      const orig = editing.idx >= 0 ? rows[editing.idx] : undefined;
+      if (fN && (!orig || nzF(orig.f) !== fN)) {
+        const same = rows.find((r, i) => i !== editing.idx && sameBookSpace(r.k, editing.row.k)
+          && r.s === editing.row.s && r.o === editing.row.o && r.b === editing.row.b && nzF(r.f) === fN);
+        if (same) {
+          alert(`S${editing.row.s}/O${editing.row.o}/B${editing.row.b} 에 ncp2 파일명이 같은 교재가 이미 있습니다 — 「${same.t || "교재"}」 · ${same.f}. 같은 코드의 작업은 ncp2 파일명으로 구분하므로 다른 파일명을 넣으세요.`);
+          return;
+        }
+      }
+    }
     // 단가 스냅샷 — 신규 교재는 현재 고객사 단가로 고정한다.
     // 스냅샷이 없는 구 교재도 저장 시점에 현재 적용 단가로 고정해, 이후 단가 변경의 영향을 받지 않게 한다.
     const r: BR = extRow.rs ? extRow : { ...extRow, rs: { ...rateMap }, rsAt: today() };
     const next = editing.idx === -1 ? [r, ...rows] : rows.map((x, i) => (i === editing.idx ? r : x));
     commit(next);
     // 공유(커먼) 코드면 SOBP 맵에 사용 고객사·상태(편집)를 반영 (편집 프로젝트 등록 = 편집 관리 → ea=1)
-    if (isSharedRow(r) && cuOf(r)) setBookOverride(r.k, r.s, r.o, r.b, { cu: cuOf(r), ea: 1 });   // 티켓의 고객사 `PC-289`
+    if (isSharedRow(r) && cuOf(r)) setBookOverride(r.k, r.s, r.o, r.b, { cu: cuOf(r), ea: 1 });   // 교재에 고른 사용 고객사 `PC-392`
     // 확장 언어 슬롯 Book 도 SOBP 맵에 편집 표시 `PC-327`
     for (const e of r.ext ?? []) setBookOverride(r.k, r.s, e.o, r.b, { ...(cuOf(r) ? { cu: cuOf(r) } : {}), ea: 1 });
     if (editing.idx === -1) logActivity("edit", `교재 추가 · ${cust?.customer ?? owner} · S${editing.row.s}/O${editing.row.o}/B${editing.row.b} · ${editing.row.t || "교재"}`, me?.name);
@@ -839,7 +846,7 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
                 <th style={filterTh}>
                   <select value={fCu} onChange={(e) => setFCu(e.target.value)} style={{ ...fSel, maxWidth: 120 }} title="사용 고객사">
                     <option value="">전체</option>
-                    <option value={CU_NONE}>(티켓 없음)</option>
+                    <option value={CU_NONE}>(미지정)</option>
                     {custOpts.map((v) => <option key={v} value={v}>{v}</option>)}
                   </select>
                 </th>
@@ -892,7 +899,7 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
                 {readOnly && <td style={{ ...S.td, fontSize: 11.5, textAlign: "left", maxWidth: 140, fontWeight: 600 }}>{r._cust ?? "-"}</td>}
                 {cuMode && (
                   <td style={{ ...S.td, fontSize: 11.5, textAlign: "left", maxWidth: 130 }}>
-                    {/* 서비스 티켓의 고객사(자동) · 없으면 **티켓 없음** `PC-289` */}
+                    {/* 교재에 고른 사용 고객사 · 공용 코드인데 비면 「상위 소유」 `PC-392` */}
                     {cuBadge(r)}
                   </td>
                 )}
@@ -1102,10 +1109,15 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
                     }
                     const probe = freeBooks(editing.row.k, editing.row.s, editing.row.o, undefined, bookLimit + 1);
                     const more = probe.length > bookLimit;
-                    const list = more ? probe.slice(0, bookLimit) : probe;
+                    const free = more ? probe.slice(0, bookLimit) : probe;
+                    // 같은 고객사가 쓴 Book 을 번호 순으로 끼워 넣는다 — 더 보기가 남았으면 지금 보이는 마지막 번호까지만 `PC-394`
+                    const mine = mineUsedBooks(editing.row.k, editing.row.s, editing.row.o, editing.row.cu ?? "");
+                    const upto = more && free.length ? free[free.length - 1] : Infinity;
+                    const list = [...new Set([...free, ...[...mine].filter((b) => b <= upto)])].sort((a, b) => a - b);
+                    const nUsed = list.filter((b) => mine.has(b)).length;
                     return (
-                      <Field label={`Book (사용 가능 번호${more ? ` · ${list.length}개 표시` : ` ${list.length}개`})`}>
-                        <BookPicker value={editing.row.b} list={list} more={more} step={BOOK_STEP}
+                      <Field label={`Book (사용 가능 번호${more ? ` · ${free.length}개 표시` : ` ${free.length}개`}${nUsed ? ` · 사용중 ${nUsed}` : ""})`}>
+                        <BookPicker value={editing.row.b} list={list} more={more} step={BOOK_STEP} used={mine}
                           onPick={(b) => setF("b", b)} onMore={() => setBookLimit((v) => v + BOOK_STEP)} />
                       </Field>
                     );
@@ -1171,15 +1183,24 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
                       </Field>
                     );
                   })()}
-                  {/* 사용 고객사 — 고르지 않는다. 이 S/O/B 에 서비스 티켓을 받은 고객사 이름이 상태값으로 뜬다 `PC-289`
-                      (옛 방식: 공유 코드는 커먼 코드 체크 고객사 중 선택 · 그 밖은 직접 입력 `PC-109`) */}
-                  {(sh || cuMode) && (
-                    <Field label="사용 고객사 (서비스 티켓)">
+                  {/* 사용 고객사(하위 고객사) — 교재 등록 때 고른다 `PC-392`
+                      후보 = 고객사 관리에서 이 공통코드의 하위 고객사로 지정한 고객사 · 비우면 상위 고객사 소유
+                      공용 코드가 아닌데 옛 값이 있으면 보여 주기만 한다 */}
+                  {sh ? (
+                    <Field label="사용 고객사 (하위 고객사)">
+                      <select style={S.input} value={cuOf(editing.row)} aria-label="사용 고객사"
+                        onChange={(e) => setEditing((ed) => (ed ? { ...ed, row: { ...ed.row, cu: e.target.value || undefined } } : ed))}>
+                        <option value="">상위 고객사 ({cust.customer})</option>
+                        {subOpts(editing.row).map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                    </Field>
+                  ) : cuMode && cuOf(editing.row) ? (
+                    <Field label="사용 고객사">
                       <div style={{ ...S.input, background: "#f9fafb", display: "flex", alignItems: "center", gap: 6, minHeight: 34 }}>
                         {cuBadge(editing.row)}
                       </div>
                     </Field>
-                  )}
+                  ) : null}
                 </div>
                 {/* 고른 확장 언어 코드의 언어 슬롯 — 기본 코드(슬롯 1~4)와 함께 코드마다 한 줄 `PC-366` */}
                 {(() => {
@@ -1209,10 +1230,10 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
                     ? <>
                         {sh.note}
                         {sh.group && <span style={{ color: "#9ca3af" }}> · {commonRangesText(sh.group)}</span>}
-                        <br />여러 고객사가 Book 번호만 나눠 쓰는 코드입니다 — 사용 고객사는 <b>이 Book 에 서비스 티켓을 받은 고객사</b>로 표시됩니다.
+                        <br />여러 고객사가 Book 번호만 나눠 쓰는 코드입니다 — <b>사용 고객사</b>를 미리 고르면 casterN 에서 들어올 때 그 고객사로 이어집니다.
                       </>
                     : cuMode
-                      ? `이 S/O는 ${cust.customer} 코드입니다. 사용 고객사는 이 Book 에 서비스 티켓을 받은 고객사로 표시됩니다.`
+                      ? `이 S/O는 ${cust.customer} 코드입니다.`
                       : `이 S/O는 ${cust.customer} 전용입니다. 별도 고객사 입력이 필요 없습니다.`}
                 </div>
               </div>
@@ -1326,7 +1347,7 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
           {/* casterN 연동 — **자동**으로 채워지지만 **직접 등록도 할 수 있다** `PC-282` `PC-284` `PC-361`
               · 직접 넣은 칸은 「직접」 표시 · casterN 에서 자동 값이 들어오면 **자동 값이 우선**(덮어쓴다 — lib/casterLink applyAutoLink)
               · 같은 코드 + 같은 ncp2 파일명으로 다시 들어오면 이 교재를 최신 값으로 갱신
-              · 편집 유형 = 유입 경로 · 최초 등록일 = 첫 생성 요청 날짜(옛 발급일자)
+              · 편집 유형 = 유입 경로 **상태값**(미연동 · casterN 마스터 계정 · Resource Studio — 직접 고르지 않음 `PC-393`) · 최초 등록일 = 첫 생성 요청 날짜(옛 발급일자)
               · 그룹 기본 코드 교재는 **코드마다 탭**(기본 + 위에서 고른 확장 코드만 `PC-366`) `PC-359` */}
           {(() => {
             const exts = extOf(editing.row);
@@ -1353,6 +1374,7 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
               <InfoTip title="casterN 연동 설명" width={360}>
                 casterN 에서 ncp2 를 내보내면 그때 지정한 파일명이 <b>ncp2 파일명</b>으로 채워집니다(목록의 NCP2명).
                 연동 전에는 <b>직접 등록</b>할 수 있습니다. 직접 넣은 칸에는 「직접」이 붙고, casterN 에서 값이 들어오면 <b>자동 값으로 바뀝니다</b>.
+                <b>편집 유형</b>은 상태값이라 직접 고르지 않습니다 — 연동 전에는 「미연동」입니다.
                 같은 코드 · 같은 ncp2 파일명으로 다시 들어오면 이 교재가 최신 값으로 바뀝니다.
               </InfoTip>
             </div>
@@ -1376,16 +1398,17 @@ export default function EditingDetailView({ owner: ownerProp, custName, embedded
                 const raw = cv[fd.key];
                 const manual = (cv.man ?? []).includes(fd.key);
                 const st: React.CSSProperties = { ...S.input, ...(fd.mono ? { fontFamily: "ui-monospace,monospace" } : {}), ...(manual ? { borderColor: "#fcd34d", background: "#fffdf5" } : {}) };
-                const lab = `${fd.label}${manual ? " · 직접" : ""}`;
+                const lab = `${fd.label}${manual && fd.type !== "src" ? " · 직접" : ""}`;
                 return (
                   <div key={fd.key} style={{ gridColumn: `span ${fd.span}` }}>
                     <Field label={lab}>
                       {fd.type === "src" ? (
-                        <select style={st} value={String(raw ?? "")} aria-label={fd.label} onChange={(e) => put(fd.key, e.target.value)}>
-                          <option value="">미연동</option>
-                          {CN_SOURCES.map((o) => <option key={o} value={o}>{o}</option>)}
-                          {raw && !CN_SOURCES.includes(String(raw)) && <option value={String(raw)}>{String(raw)}</option>}
-                        </select>
+                        // 편집 유형 = 상태값 — 미연동 · casterN 마스터 계정 · Resource Studio. 연동만 채우고 직접 고르지 않는다 `PC-393`
+                        <div aria-label={fd.label} style={{ ...S.input, background: "#f9fafb", display: "flex", alignItems: "center", minHeight: 34 }}>
+                          {raw
+                            ? <span style={{ ...S.tag, fontWeight: 700, ...(CN_SOURCES.indexOf(String(raw)) === 1 ? { background: "#ecfeff", color: "#0e7490" } : { background: "#eef6ff", color: "#1d4ed8" }) }}>{String(raw)}</span>
+                            : <span style={{ ...S.tag, background: "#f3f4f6", color: "#6b7280", fontWeight: 600 }}>{CN_SRC_NONE}</span>}
+                        </div>
                       ) : fd.type === "number" ? (
                         <input type="number" min={0} style={st} value={raw ? Number(raw) : ""} placeholder="미연동" aria-label={fd.label}
                           onChange={(e) => put(fd.key, e.target.value === "" ? 0 : Math.max(0, Math.round(+e.target.value)))} />

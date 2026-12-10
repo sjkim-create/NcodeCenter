@@ -14,8 +14,10 @@ export const CN_FIELDS: { key: CnKey; label: string; span: number; type: "text" 
   { key: "src", label: "편집 유형", span: 1, type: "src" },
   { key: "d", label: "최초 등록일", span: 1, type: "date", mono: true },
 ];
-/** 편집 유형 — 유입 경로 `PC-284` */
+/** 편집 유형 — 유입 경로 `PC-284` · **상태값**(직접 고르지 않는다 — 연동만 채운다) `PC-393`
+ *  값이 없으면 「미연동」 */
 export const CN_SOURCES = ["casterN 마스터 계정", "Resource Studio"];
+export const CN_SRC_NONE = "미연동";
 
 /** 직접 입력 — 값을 넣고 그 칸을 「직접」으로 표시한다 */
 export function setManual<T extends CnValues>(v: T, key: CnKey, value: string | number | undefined): T {
